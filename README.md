@@ -116,6 +116,7 @@ npm run dev
 ## 六、常见问题
 
 - **后端启动报数据库连接失败**：先确认 MySQL 已启动、`base_db` 已创建，密码与 `DB_PASSWORD` 一致。
+- **启动报 `Invalid value type for attribute 'factoryBeanObjectType'`**：不能使用 `mybatis-plus-boot-starter`，必须用 `mybatis-plus-spring-boot3-starter`（本仓库已修复）。
 - **前端 401**：token 过期或没带，清 `localStorage` 里的 `base_token` 重新登录。
 - **菜单不显示**：检查 `sys_role_menu` 是否给当前角色分配了对应 `sys_menu`，且 `visible=1`。
 - **上传图片不显示**：图片 URL 是 `/uploads/xxx`，前端展示时要拼上 `VITE_API_BASE`（项目里已封装 `fileUrl()`）。
