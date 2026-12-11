@@ -1,0 +1,23 @@
+# Java / Maven
+baseBoot/target/
+*.log
+
+# Node / Vite
+baseUi/node_modules/
+baseUi/dist/
+baseUi/.vite/
+
+# 本地上传文件
+uploads/*
+!uploads/.gitkeep
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
