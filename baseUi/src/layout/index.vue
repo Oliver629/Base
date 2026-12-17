@@ -1,7 +1,7 @@
 <template>
   <el-container class="layout">
     <el-aside :width="isCollapse ? '64px' : '220px'" class="aside">
-      <div class="logo">{{ isCollapse ? 'B' : 'baseBoot 后台' }}</div>
+      <div class="logo">{{ isCollapse ? 'B' : '平台管理后台' }}</div>
       <el-menu
         :default-active="route.path"
         :collapse="isCollapse"
@@ -31,6 +31,9 @@
           <span>{{ route.meta.title || '后台管理' }}</span>
         </div>
         <div class="header-right">
+          <el-button text type="primary" @click="router.push('/market')" style="margin-right: 12px">
+            返回前台广场
+          </el-button>
           <el-dropdown @command="handleCommand">
             <span class="user-info">
               {{ userStore.userInfo?.nickname || '未登录' }}
@@ -102,6 +105,7 @@ async function handleCommand(command) {
   padding: 0 20px;
 }
 .header-left { display: flex; align-items: center; gap: 8px; }
+.header-right { display: flex; align-items: center; }
 .user-info { cursor: pointer; display: flex; align-items: center; gap: 4px; }
 .main { background: #f5f7fa; padding: 0; }
 </style>

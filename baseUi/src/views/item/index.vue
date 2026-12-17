@@ -61,52 +61,22 @@
       />
     </div>
 
-    <el-dialog v-model="detailVisible" title="商品详情" width="760px">
-      <el-empty v-if="!detail" description="加载中" />
-      <el-row v-else :gutter="20">
-        <el-col :span="10">
-          <el-carousel height="260px" indicator-position="outside">
-            <el-carousel-item v-for="(image, index) in (detail.images?.length ? detail.images : [detail.coverImage])" :key="index">
-              <el-image :src="fileUrl(image)" fit="cover" style="width: 100%; height: 260px" />
-            </el-carousel-item>
-          </el-carousel>
-        </el-col>
-        <el-col :span="14">
-          <h2 class="detail-title">{{ detail.title }}</h2>
-          <el-tag :type="detail.tradeType === 1 ? 'warning' : 'success'">
-            {{ detail.tradeType === 1 ? '二手售卖' : '闲置租赁' }}
-          </el-tag>
-          <div class="detail-price">¥{{ formatPrice(detail.price) }}<span v-if="detail.tradeType === 2"> / 天</span></div>
-          <el-descriptions :column="1" border>
-            <el-descriptions-item label="分类">{{ detail.categoryName }}</el-descriptions-item>
-            <el-descriptions-item label="成色">{{ detail.conditionLevel || '未填写' }}</el-descriptions-item>
-            <el-descriptions-item label="库存">{{ detail.stock }}</el-descriptions-item>
-            <el-descriptions-item label="地点">{{ detail.location || '待定' }}</el-descriptions-item>
-            <el-descriptions-item v-if="detail.tradeType === 2" label="押金">¥{{ formatPrice(detail.deposit) }}</el-descriptions-item>
-            <el-descriptions-item label="卖家">{{ detail.sellerNickname || '用户' }}</el-descriptions-item>
-          </el-descriptions>
-        </el-col>
-      </el-row>
-      <div v-if="detail" class="detail-description">
-        <h3>商品描述</h3>
-        <p>{{ detail.description || '卖家暂无描述' }}</p>
-      </div>
-    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { pagePublicItems, getItemDetail } from '@/api/item'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { pagePublicItems } from '@/api/item'
 import { listEnabledCategories } from '@/api/category'
 import { fileUrl } from '@/api/file'
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const categories = ref([])
-const detailVisible = ref(false)
-const detail = ref(null)
 const query = reactive({ page: 1, size: 12, keyword: '', categoryId: null, tradeType: null, sortBy: 'latest' })
 
 function formatPrice(value) {
@@ -124,13 +94,25 @@ async function load() {
   }
 }
 
-async function openDetail(id) {
-  detailVisible.value = true
-  detail.value = null
-  detail.value = await getItemDetail(id)
+function openDetail(id) {
+  router.push(`/market/item/${id}`)
 }
 
+function syncTradeTypeFromRoute() {
+  const t = route.query.tradeType
+  query.tradeType = t ? Number(t) : null
+  query.page = 1
+}
+
+watch(() => route.query.tradeType, () => {
+  if (route.path === '/market') {
+    syncTradeTypeFromRoute()
+    load()
+  }
+})
+
 onMounted(async () => {
+  syncTradeTypeFromRoute()
   categories.value = await listEnabledCategories()
   await load()
 })

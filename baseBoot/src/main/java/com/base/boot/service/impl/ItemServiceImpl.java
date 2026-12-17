@@ -39,6 +39,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements ItemService {
 
+    /** 拥有该权限码的用户可以查看/编辑/下架/删除任何人的商品（对应 sys_menu id=40）。 */
+    private static final String PERM_ITEM_MANAGE = "biz:item:manage";
+
     private final CategoryMapper categoryMapper;
     private final UserMapper userMapper;
     private final ObjectMapper objectMapper;
@@ -72,7 +75,7 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
             boolean canView = false;
             if (StringUtils.hasText(currentUsername)) {
                 User currentUser = userMapper.selectByUsername(currentUsername);
-                if (currentUser != null && (Objects.equals(item.getSellerId(), currentUser.getId()) || isAdmin(currentUser.getId()))) {
+                if (currentUser != null && (Objects.equals(item.getSellerId(), currentUser.getId()) || canManageAllItems(currentUser.getId()))) {
                     canView = true;
                 }
             }
@@ -215,15 +218,15 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
         if (item == null) {
             throw new BusinessException(404, "商品不存在");
         }
-        if (!Objects.equals(item.getSellerId(), currentUser.getId()) && !isAdmin(currentUser.getId())) {
+        if (!Objects.equals(item.getSellerId(), currentUser.getId()) && !canManageAllItems(currentUser.getId())) {
             throw new BusinessException(403, "无权操作他人发布的商品");
         }
         return item;
     }
 
-    private boolean isAdmin(Long userId) {
-        return userMapper.selectRolesByUserId(userId).stream()
-                .anyMatch(role -> "ADMIN".equals(role.getRoleCode()));
+    /** 数据权限中的“管理员例外”也按权限码判断，而不是写死角色名。 */
+    private boolean canManageAllItems(Long userId) {
+        return userMapper.selectPermissionsByUserId(userId).contains(PERM_ITEM_MANAGE);
     }
 
     private IPage<ItemVO> toVOPage(IPage<Item> itemPage) {

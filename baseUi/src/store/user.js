@@ -24,43 +24,11 @@ export const useUserStore = defineStore('user', {
     permissions: state => state.userInfo?.permissions || [],
     hasPermission: state => code => {
       if (!code) return true
-      if (state.userInfo?.roles?.includes('ADMIN')) return true
       return (state.userInfo?.permissions || []).includes(code)
     }
   },
 
   actions: {
-    ensureFallbackMenus() {
-      const menus = [...(this.menus || [])]
-      const marketMenus = [
-        { id: 10004, menuType: 'C', path: '/item', component: 'item/index', menuName: '闲置市场', icon: 'Goods', permission: '', visible: 1, sort: 4 },
-        { id: 10005, menuType: 'C', path: '/item/my', component: 'item/my', menuName: '我的发布', icon: 'Sell', permission: '', visible: 1, sort: 5 }
-      ]
-
-      if (this.roles.includes('ADMIN')) {
-        marketMenus.push({
-          id: 10006,
-          menuType: 'C',
-          path: '/category',
-          component: 'category/index',
-          menuName: '分类管理',
-          icon: 'Grid',
-          permission: '',
-          visible: 1,
-          sort: 6
-        })
-      }
-
-      marketMenus.forEach(menu => {
-        if (!menus.some(current => current.path === menu.path)) {
-          menus.push(menu)
-        }
-      })
-      menus.sort((a, b) => (a.sort || 0) - (b.sort || 0))
-      this.menus = menus
-      localStorage.setItem('base_menus', JSON.stringify(menus))
-    },
-
     setToken(token) {
       this.token = token
       localStorage.setItem('base_token', token)
@@ -79,7 +47,7 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('base_user', JSON.stringify(info))
       const menus = await getMenus()
       this.menus = menus || []
-      this.ensureFallbackMenus()
+      localStorage.setItem('base_menus', JSON.stringify(this.menus))
       return info
     },
 

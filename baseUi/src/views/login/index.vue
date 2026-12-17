@@ -1,8 +1,8 @@
 <template>
   <div class="login-page">
     <el-card class="login-card">
-      <h2 style="margin: 0 0 6px">baseBoot 后台管理</h2>
-      <p class="text-muted" style="margin: 0 0 24px">通用毕设基准项目 · 前后端联调入口</p>
+      <h2 style="margin: 0 0 6px">校园闲置与租赁平台</h2>
+      <p class="text-muted" style="margin: 0 0 24px">登录后可发布闲置、下单交易与管理后台</p>
 
       <el-form :model="form" @keyup.enter="handleLogin">
         <el-form-item>
@@ -35,7 +35,10 @@
 
       <div class="tips">
         测试账号：<b>admin / 123456</b>（管理员）<br />
-        <b>user / 123456</b>（普通用户，看不到用户管理）
+        <b>user / 123456</b>（普通用户，仅可见首页、公告与闲置功能）
+        <div style="margin-top: 10px; text-align: right">
+          <el-button link type="primary" @click="router.push('/market')">先逛逛，暂不登录 →</el-button>
+        </div>
       </div>
     </el-card>
   </div>
@@ -43,11 +46,12 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { addDynamicRoutes } from '@/router'
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
@@ -62,7 +66,10 @@ async function handleLogin() {
     addDynamicRoutes(userStore.menus)
     userStore.routesLoaded = true
     ElMessage.success('登录成功')
-    router.push('/dashboard')
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect
+      ? route.query.redirect
+      : '/market'
+    router.push(redirect)
   } finally {
     loading.value = false
   }

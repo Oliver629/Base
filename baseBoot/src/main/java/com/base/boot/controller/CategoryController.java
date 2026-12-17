@@ -35,29 +35,29 @@ public class CategoryController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "查询全部分类（含停用，仅管理员）")
+    @PreAuthorize("hasAuthority('system:category:list')")
+    @Operation(summary = "查询全部分类（含停用，需 system:category:list）")
     public Result<List<Category>> listAll() {
         return Result.ok(categoryService.listAll());
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "新增分类（仅管理员）")
+    @PreAuthorize("hasAuthority('system:category:add')")
+    @Operation(summary = "新增分类（需 system:category:add）")
     public Result<Long> create(@Valid @RequestBody CategorySaveRequest request) {
         return Result.ok(categoryService.createCategory(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "修改分类（仅管理员）")
+    @PreAuthorize("hasAuthority('system:category:edit')")
+    @Operation(summary = "修改分类（需 system:category:edit）")
     public Result<Boolean> update(@PathVariable Long id, @Valid @RequestBody CategorySaveRequest request) {
         return Result.ok(categoryService.updateCategory(id, request));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "删除分类（仅管理员）")
+    @PreAuthorize("hasAuthority('system:category:delete')")
+    @Operation(summary = "删除分类（需 system:category:delete）")
     public Result<Boolean> delete(@PathVariable Long id) {
         return Result.ok(categoryService.deleteCategory(id));
     }

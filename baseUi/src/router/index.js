@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Layout from '@/layout/index.vue'
+import PortalLayout from '@/layout/PortalLayout.vue'
 import { useUserStore } from '@/store/user'
 
 /** 用 Vite 的 glob 自动收集所有页面，新增页面不用手改这里。 */
@@ -13,16 +14,42 @@ function resolveComponent(component) {
 
 export const constantRoutes = [
   {
+    path: '/',
+    name: 'Portal',
+    component: PortalLayout,
+    redirect: '/market',
+    children: [
+      {
+        path: 'market',
+        name: 'Market',
+        component: () => import('@/views/item/index.vue'),
+        meta: { title: '闲置与租赁广场', public: true }
+      },
+      {
+        path: 'market/item/:id',
+        name: 'MarketItemDetail',
+        component: () => import('@/views/item/detail.vue'),
+        meta: { title: '商品详情', public: true }
+      },
+      {
+        path: 'my-items',
+        name: 'PortalMyItems',
+        component: () => import('@/views/item/my.vue'),
+        meta: { title: '我的发布', portalAuth: true }
+      }
+    ]
+  },
+  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/login/index.vue'),
-    meta: { title: '登录' }
+    meta: { title: '登录', public: true }
   },
   {
     path: '/404',
     name: 'NotFound',
     component: () => import('@/views/404.vue'),
-    meta: { title: '404' }
+    meta: { title: '404', public: true }
   }
 ]
 
@@ -35,22 +62,20 @@ const router = createRouter({
 function ensureLayoutRoute() {
   if (!router.hasRoute('Layout')) {
     router.addRoute({
-      path: '/',
+      path: '/backend',
       name: 'Layout',
       component: Layout,
-      children: [
-        { path: '', name: 'Home', redirect: '/dashboard' }
-      ]
+      children: []
     })
   }
 }
 
-/** 后端返回菜单 -> 前端路由。改造业务时只要改数据库菜单的 component 字段即可。 */
+/** 后端返回菜单 -> 前端路由。带前导 / 直接挂在根路径下，避免与前台门户 / 冲突。 */
 export function buildRoutes(menus) {
   return (menus || [])
     .filter(menu => menu.menuType === 'C' && menu.path)
     .map(menu => ({
-      path: menu.path.replace(/^\//, ''),
+      path: menu.path.startsWith('/') ? menu.path : `/${menu.path}`,
       name: `menu-${menu.id}`,
       component: resolveComponent(menu.component),
       meta: {
@@ -76,12 +101,19 @@ export function addDynamicRoutes(menus) {
 router.beforeEach((to, from, next) => {
   const userStore = useUserStore()
 
-  if (to.path === '/login') {
+  // 公开页面（如前台广场、商品详情、登录页）允许游客直接访问
+  if (to.meta?.public || to.path === '/login') {
     next()
     return
   }
   if (!userStore.token) {
-    next('/login')
+    next({ path: '/login', query: { redirect: to.fullPath } })
+    return
+  }
+  // 访问后台管理路由时，校验是否拥有后台管理权限码（普通用户拦截回前台）
+  const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage']
+  if (!to.meta?.portalAuth && !ADMIN_PERMS.some(code => userStore.hasPermission(code))) {
+    next('/market')
     return
   }
   if (!userStore.routesLoaded) {
