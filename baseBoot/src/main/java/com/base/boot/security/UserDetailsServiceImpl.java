@@ -10,9 +10,10 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Spring Security 用户来源：查 sys_user + sys_menu.permission。 */
+/** Spring Security 用户来源：查 sys_user + sys_role + sys_menu.permission。 */
 @Service
 @RequiredArgsConstructor
 public class UserDetailsServiceImpl implements UserDetailsService {
@@ -30,10 +31,11 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             throw new org.springframework.security.authentication.DisabledException("账号已被禁用");
         }
 
-        List<SimpleGrantedAuthority> authorities = userMapper.selectPermissionsByUserId(user.getId())
-                .stream()
-                .map(SimpleGrantedAuthority::new)
-                .toList();
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        userMapper.selectRolesByUserId(user.getId())
+                .forEach(role -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role.getRoleCode())));
+        userMapper.selectPermissionsByUserId(user.getId())
+                .forEach(perm -> authorities.add(new SimpleGrantedAuthority(perm)));
 
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getUsername())
