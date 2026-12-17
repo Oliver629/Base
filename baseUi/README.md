@@ -17,14 +17,14 @@ npm run dev
 
 ```
 src/
-├── api/        auth/user/notice/file 接口封装
+├── api/        auth/user/notice/category/item/file 接口封装
 ├── directive/  v-permission 按钮权限指令
 ├── layout/     后台整体布局（侧边栏 + 顶栏）
 ├── router/     静态路由 + 根据后端菜单生成动态路由
 ├── store/      Pinia 登录态、用户信息、权限、菜单
 ├── styles/     全局样式
 ├── utils/      Axios 统一封装
-└── views/      页面：login/dashboard/notice/system/user/404
+└── views/      页面：login/dashboard/notice/category/item/system/user/404
 ```
 
 ## 关键约定

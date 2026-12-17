@@ -29,6 +29,9 @@ async function bootstrap() {
       await userStore.logout()
     }
   }
+  if (userStore.token) {
+    userStore.ensureFallbackMenus()
+  }
 
   // 刷新页面时按本地缓存的菜单重建动态路由
   const fallbackMenu = {
