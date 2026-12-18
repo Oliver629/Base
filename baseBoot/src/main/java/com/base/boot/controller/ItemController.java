@@ -26,13 +26,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/items")
 @RequiredArgsConstructor
-@Tag(name = "闲置与租赁商品", description = "公开逛商品 + 登录后发布与管理")
+@Tag(name = "二手闲置商品", description = "公开逛商品 + 登录后发布与管理")
 public class ItemController {
 
     private final ItemService itemService;
 
     @GetMapping
-    @Operation(summary = "分页查询在售/可租商品（游客可访问）")
+    @Operation(summary = "分页查询在售商品（游客可访问）")
     public Result<IPage<ItemVO>> list(@RequestParam(defaultValue = "1") Integer page,
                                       @RequestParam(defaultValue = "10") Integer size,
                                       ItemQuery query) {
@@ -59,7 +59,7 @@ public class ItemController {
     }
 
     @PostMapping
-    @Operation(summary = "发布二手或租赁商品（需登录）")
+    @Operation(summary = "发布二手闲置商品（需登录）")
     public Result<Long> create(@AuthenticationPrincipal UserDetails userDetails,
                                @Valid @RequestBody ItemSaveRequest request) {
         return Result.ok(itemService.createItem(userDetails.getUsername(), request));

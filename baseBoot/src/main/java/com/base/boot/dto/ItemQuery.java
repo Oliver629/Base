@@ -13,9 +13,6 @@ public class ItemQuery {
 
     private Long categoryId;
 
-    /** 1=二手售卖 2=闲置租赁 */
-    private Integer tradeType;
-
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
 

@@ -26,9 +26,7 @@
 
           <el-col :xs="24" :md="13">
             <div class="tag-row">
-              <el-tag :type="detail.tradeType === 1 ? 'warning' : 'success'" effect="dark">
-                {{ detail.tradeType === 1 ? '二手售卖' : '闲置租赁' }}
-              </el-tag>
+              <el-tag type="warning" effect="dark">二手闲置</el-tag>
               <el-tag type="info" plain>{{ detail.categoryName || '未分类' }}</el-tag>
               <el-tag v-if="detail.conditionLevel" plain>{{ detail.conditionLevel }}</el-tag>
             </div>
@@ -39,18 +37,14 @@
               <div class="price-main">
                 <span class="currency">¥</span>
                 <span class="amount">{{ formatPrice(detail.price) }}</span>
-                <span v-if="detail.tradeType === 2" class="unit">/ 天</span>
                 <span v-if="detail.originalPrice" class="original-price">
                   原价 ¥{{ formatPrice(detail.originalPrice) }}
                 </span>
               </div>
-              <div v-if="detail.tradeType === 2" class="deposit-tip">
-                需押金：<b>¥{{ formatPrice(detail.deposit) }}</b>（归还验货后退还）
-              </div>
             </div>
 
             <el-descriptions :column="2" border class="info-table">
-              <el-descriptions-item label="卖家/出租方">
+              <el-descriptions-item label="卖家">
                 {{ detail.sellerNickname || '校园用户' }}
               </el-descriptions-item>
               <el-descriptions-item label="交易/自提地点">
@@ -61,8 +55,13 @@
             </el-descriptions>
 
             <div class="action-bar">
-              <el-button type="primary" size="large" @click="handleOrderClick">
-                {{ detail.tradeType === 1 ? '立即购买' : '立即预约租赁' }}
+              <el-button
+                type="primary"
+                size="large"
+                :disabled="detail.stock <= 0 || detail.status !== 1"
+                @click="handleOrderClick"
+              >
+                {{ detail.stock <= 0 || detail.status !== 1 ? '暂不可下单' : '立即购买' }}
               </el-button>
               <el-button size="large" plain @click="handleFavoriteClick">收藏商品</el-button>
             </div>
@@ -77,15 +76,90 @@
         </div>
       </template>
     </el-card>
+
+    <!-- 创建订单弹窗 -->
+    <el-dialog v-model="orderDialogVisible" title="确认购买信息" width="500px">
+      <el-form v-if="detail" :model="orderForm" label-width="88px">
+        <el-form-item label="商品名称">
+          <b>{{ detail.title }}</b>
+        </el-form-item>
+
+        <el-form-item label="商品售价">
+          <b class="cost-highlight">¥{{ formatPrice(detail.price) }}</b>
+        </el-form-item>
+
+        <el-form-item label="联系人" required>
+          <el-input v-model="orderForm.contactName" placeholder="请输入联系人姓名" maxlength="32" />
+        </el-form-item>
+
+        <el-form-item label="联系电话" required>
+          <el-input v-model="orderForm.contactPhone" placeholder="请输入手机号或联系方式" maxlength="20" />
+        </el-form-item>
+
+        <el-form-item label="交易备注">
+          <el-input
+            v-model="orderForm.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="200"
+            show-word-limit
+            placeholder="例如：今晚7点东区图书馆门口面交"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="orderDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submittingOrder" @click="submitCreateOrder">
+          提交订单
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 下单成功：支付引导弹窗 -->
+    <el-dialog
+      v-model="payGuideVisible"
+      title="订单已创建，请完成支付"
+      width="440px"
+      :close-on-click-modal="false"
+    >
+      <div v-if="createdOrder" class="pay-guide-body">
+        <el-alert
+          type="success"
+          :closable="false"
+          show-icon
+          :title="`订单号：${createdOrder.orderNo}`"
+        />
+        <div class="guide-info">
+          <div>商品：{{ createdOrder.itemTitle }}</div>
+          <div>
+            应付金额：<b class="cost-highlight">¥{{ formatPrice(createdOrder.payAmount) }}</b>
+          </div>
+        </div>
+        <div class="guide-actions">
+          <el-button
+            v-if="createdOrder.needPay"
+            type="primary"
+            :loading="paying"
+            @click="handleGoAlipay"
+          >
+            前往支付宝收银台付款
+          </el-button>
+          <el-button @click="goMyOrders">查看我的订单</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getItemDetail } from '@/api/item'
 import { fileUrl } from '@/api/file'
+import { createOrder } from '@/api/order'
+import { initiateAlipayPay, submitAlipayForm } from '@/api/pay'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
@@ -94,6 +168,18 @@ const userStore = useUserStore()
 
 const loading = ref(false)
 const detail = ref(null)
+
+const orderDialogVisible = ref(false)
+const submittingOrder = ref(false)
+const payGuideVisible = ref(false)
+const paying = ref(false)
+const createdOrder = ref(null)
+
+const orderForm = reactive({
+  contactName: '',
+  contactPhone: '',
+  remark: ''
+})
 
 const galleryImages = computed(() => {
   if (!detail.value) return []
@@ -118,7 +204,57 @@ function ensureLogin() {
 
 function handleOrderClick() {
   if (!ensureLogin()) return
-  ElMessage.info('订单与租赁下单功能即将接入，下一步马上开发！')
+  if (userStore.userInfo?.id && detail.value?.sellerId === userStore.userInfo.id) {
+    ElMessage.warning('不能购买自己发布的商品')
+    return
+  }
+  orderForm.contactName = userStore.userInfo?.nickname || userStore.userInfo?.username || ''
+  orderForm.contactPhone = userStore.userInfo?.phone || ''
+  orderForm.remark = ''
+  orderDialogVisible.value = true
+}
+
+async function submitCreateOrder() {
+  if (!detail.value) return
+  if (!orderForm.contactName.trim()) {
+    ElMessage.warning('请填写联系人姓名')
+    return
+  }
+  if (!orderForm.contactPhone.trim()) {
+    ElMessage.warning('请填写联系电话')
+    return
+  }
+
+  submittingOrder.value = true
+  try {
+    createdOrder.value = await createOrder({
+      itemId: detail.value.id,
+      contactName: orderForm.contactName.trim(),
+      contactPhone: orderForm.contactPhone.trim(),
+      remark: orderForm.remark.trim()
+    })
+    orderDialogVisible.value = false
+    payGuideVisible.value = true
+    ElMessage.success('下单成功，请在 15 分钟内完成支付')
+  } finally {
+    submittingOrder.value = false
+  }
+}
+
+async function handleGoAlipay() {
+  if (!createdOrder.value?.orderNo) return
+  paying.value = true
+  try {
+    const res = await initiateAlipayPay(createdOrder.value.orderNo, 'PAGE')
+    submitAlipayForm(res.formHtml)
+  } finally {
+    paying.value = false
+  }
+}
+
+function goMyOrders() {
+  payGuideVisible.value = false
+  router.push(`/profile/orders?orderNo=${createdOrder.value?.orderNo || ''}`)
 }
 
 function handleFavoriteClick() {
@@ -206,21 +342,11 @@ onMounted(async () => {
   font-weight: 700;
 }
 
-.unit {
-  font-size: 14px;
-}
-
 .original-price {
   margin-left: 12px;
   color: #909399;
   font-size: 13px;
   text-decoration: line-through;
-}
-
-.deposit-tip {
-  margin-top: 6px;
-  font-size: 13px;
-  color: #606266;
 }
 
 .info-table {
@@ -243,5 +369,33 @@ onMounted(async () => {
   white-space: pre-wrap;
   line-height: 1.8;
   color: #606266;
+}
+
+.cost-highlight {
+  color: #f56c6c;
+  font-size: 16px;
+}
+
+.pay-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.guide-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  color: #303133;
+}
+
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
 }
 </style>

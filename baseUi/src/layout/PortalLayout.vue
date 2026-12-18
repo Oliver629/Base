@@ -4,56 +4,29 @@
       <div class="portal-header-inner">
         <div class="brand" @click="goHome()">
           <el-icon class="brand-icon"><Shop /></el-icon>
-          <span class="brand-name">校园闲置与租赁平台</span>
+          <span class="brand-name">校园二手闲置交易平台</span>
         </div>
 
         <nav class="portal-nav">
           <a
             class="nav-item"
-            :class="{ active: isAllMarket }"
+            :class="{ active: isMarket }"
             @click="goHome()"
-          >全部好物</a>
-          <a
-            class="nav-item"
-            :class="{ active: route.query.tradeType === '1' }"
-            @click="goHome(1)"
-          >二手售卖</a>
-          <a
-            class="nav-item"
-            :class="{ active: route.query.tradeType === '2' }"
-            @click="goHome(2)"
-          >闲置租赁</a>
+          >闲置广场</a>
         </nav>
 
         <div class="portal-actions">
-          <el-button type="primary" plain round @click="goPublish">
-            <el-icon><Plus /></el-icon>
-            <span style="margin-left: 4px">发布闲置</span>
-          </el-button>
-
           <template v-if="userStore.token">
             <el-button
-              v-permission="['system:user:list', 'system:category:list', 'biz:item:manage']"
+              v-permission="['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']"
               round
               @click="router.push('/dashboard')"
             >管理中心</el-button>
-            <el-dropdown @command="handleCommand">
-              <span class="user-trigger">
-                <el-avatar :size="30" icon="UserFilled" />
-                <span class="nickname">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '用户' }}</span>
-                <el-icon><ArrowDown /></el-icon>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="my">我的发布</el-dropdown-item>
-                  <el-dropdown-item
-                    v-if="hasAdminAccess"
-                    command="dashboard"
-                  >进入后台</el-dropdown-item>
-                  <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+            <div class="user-trigger" title="进入个人中心" @click="goProfile">
+              <el-avatar :size="30" icon="UserFilled" />
+              <span class="nickname">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '用户' }}</span>
+            </div>
+            <el-button link type="info" @click="handleLogout">退出登录</el-button>
           </template>
 
           <template v-else>
@@ -70,8 +43,18 @@
     </main>
 
     <footer class="portal-footer">
-      校园二手闲置交易与租赁平台 · 校内面交更放心
+      校园二手闲置交易平台 · 校内面交更放心
     </footer>
+
+    <button
+      v-if="showFloatingPublish"
+      type="button"
+      class="floating-publish-btn"
+      @click="goPublish"
+    >
+      <el-icon><Plus /></el-icon>
+      <span>发布闲置</span>
+    </button>
   </div>
 </template>
 
@@ -84,44 +67,39 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const isAllMarket = computed(() =>
-  (route.path === '/' || route.path === '/market') && !route.query.tradeType
+const isMarket = computed(() =>
+  route.path === '/' || route.path.startsWith('/market')
 )
+const isProfile = computed(() => route.path.startsWith('/profile'))
+const showFloatingPublish = computed(() => !isProfile.value && route.path !== '/order/pay-result')
 
-const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage']
-const hasAdminAccess = computed(() =>
-  ADMIN_PERMS.some(code => userStore.hasPermission(code))
-)
+function goHome() {
+  router.push('/market')
+}
 
-function goHome(tradeType) {
-  if (tradeType) {
-    router.push({ path: '/market', query: { tradeType: String(tradeType) } })
-  } else {
-    router.push('/market')
+function goProfile() {
+  if (!userStore.token) {
+    router.push({ path: '/login', query: { redirect: '/profile/orders' } })
+    return
   }
+  router.push('/profile/orders')
 }
 
 function goPublish() {
   if (!userStore.token) {
-    router.push({ path: '/login', query: { redirect: '/my-items' } })
+    router.push({ path: '/login', query: { redirect: '/profile/items?action=create' } })
     return
   }
-  router.push('/my-items')
+  router.push('/profile/items?action=create')
 }
 
 function goLogin() {
   router.push({ path: '/login', query: { redirect: route.fullPath } })
 }
 
-async function handleCommand(command) {
-  if (command === 'my') {
-    router.push('/my-items')
-  } else if (command === 'dashboard') {
-    router.push('/dashboard')
-  } else if (command === 'logout') {
-    await userStore.logout()
-    router.push('/market')
-  }
+async function handleLogout() {
+  await userStore.logout()
+  router.push('/market')
 }
 </script>
 
@@ -228,10 +206,42 @@ async function handleCommand(command) {
 
 .portal-footer {
   text-align: center;
-  padding: 18px;
+  padding: 18px 18px 76px;
   color: #909399;
   font-size: 13px;
   background: #fff;
   border-top: 1px solid #ebeef5;
+}
+
+.floating-publish-btn {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 99;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 26px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #409eff 0%, #2563eb 100%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.floating-publish-btn:hover {
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.45);
+}
+
+.floating-publish-btn:active {
+  transform: translateX(-50%) translateY(0);
 }
 </style>

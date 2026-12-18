@@ -41,6 +41,28 @@ jwt:
 upload:
   dir: ./uploads
 
+# 订单业务参数
+order:
+  # 下单后多少分钟内未完成支付自动取消
+  pay-timeout-minutes: 15
+
+# 支付宝（默认沙箱环境）。密钥一律通过环境变量注入，不要写进代码仓库。
+# 配置步骤见 docs/支付宝沙箱配置指南.md
+alipay:
+  app-id: ${ALIPAY_APP_ID:9021000174678003}
+  # 应用私钥（PKCS8，一整行，不含 BEGIN/END）
+  private-key: ${ALIPAY_PRIVATE_KEY:MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCFUARIqD7hsxLIvx90YyZsBxvVUejihhanjb/X18fIdHxjCh8cwpdJ+aRqc0y8xtEAWCSeY/gJKXVBhxrS5Vnh2T2JB82WbSwYGE3oTvLGy+BPvv0WNS/2yzbzP+cGS3P2wBmspCwt/6NIO0aUovfQwko5cDuE1akhfFb0jYvuiRiQ4uxutfGJGfpiPOUbpWfZbffYKjDUIpDPlrEXaDtWI9sefwdoAnO4NblAFCsB3WF4+2mTzzhAJEhUmsJLr95e8LNbb9vahSfwiVV3kajqG42JlFQTMqzbowSrLRiAaZHL89cNtTdf3rXo/1/tu2th7PTotMn+Ijz2tw0S2wmdAgMBAAECggEAMemAgReE24npOYHdK/1HUGDk+dw9/jnH15nJvu1KHnIGdCpA9cqhTBAMj9J1Y6RoceGObELvhbag8RS9ZUJ7gYSNdnWWcoCTZr4KxTRxzx5b8F+IcD0fpR32h+JgA8pSM4s+0ZVx+RLiNlQDG/lcISvtEE5F6nj4ZtIf2FX6kyb0sxCptDKjGd0oHntz6dL0yBm/a6HvfR/SC+6hc5ex+wurdM2eJyUnC92DTwfY08jof6I1EKBhytZqJsoP9ZV0+ISufOXQ/ZXmj4bTU6YJZ2AB2uEXwbHulk+fTehVFxVOwbuCVvr5oUwmGkalgDPZ+AO8ydL0xR/pHParUetkXQKBgQDBSKvQw2od3Sa6EUY1AbWipU6vKMeJq03uxSqZvoJL+1Cqh1klILqXuSrYBetY6uaYCx9ePGnk5xijRkEu7ms21wRlUMdNHv+Qld5OfAaRiimUZKDa/hJXYhLNF66nPriWp6kg2P6g/ZOLBc45auyoOIs2SAQo40+Htn+l68JZgwKBgQCwkcQFiAHqLmznHbBVIZM4qDUIIXq4nRhfxX5IYY5k7fKOqW/Iar1zQccqloNB4AaBufO9xajtsdR+rjdIxT3ImBZ3JyX8pxrroRlG1Dd6mdMOo1Gdod+tHzBG9an1m68lfWOIGK0GNFO/+UrMMS9UmihX1W68wIGI+TslQBZGXwKBgQC9EQQYqv6jhc+7FOizMx/koIVOa7p8HViXZsCcMbGs94HZvZni6pf7kEKrm2ayzNyR/9dITBpdsfz0weVDLi8sLrn7DUBXXSoq2Z7i8QlP1nGD2cdLUFrKpYG0oyTSLlVL8WdMXVb+Te3EgQJQQhqLFvx+NYX0JR6Hp2pH+E1dVwKBgH3eCzxeLe9AVQWT1mV5X7ddwSAgrZj4860h3dm/IYC1Vtl302WtIYwN8epcDQlip4DGjAhV5Qw8XlxH2MUZRee+8xTRZXTrsncSCjDBiyLskNW4eq/B+u8wcnvDF/srlflFnzQfUwg/OQx6q2VQEotesS+byCrpl+2KrSzquHZFAoGAQ0SMs8bhNvrZ2TYcr7KCYn8EbNT6iefh1Fe5T/it4SRhKp4hgmXATac1zqYUPokP6Gxu2YdokSTS6Ppf7dnDnG/2k+Mqvu5myzpKkf0xgWqRZGN9vIo8c1vWKKSk1+vxw8PV8SkjR0tP4GIiGc2sWsA8jNCKlQyXksXUaXEanU4=}
+  # 支付宝公钥（注意不是应用公钥）
+  alipay-public-key: ${ALIPAY_PUBLIC_KEY:MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApusS4gYQUeIHdJbLCV3v781ZP8PQWc/gRJ8K+W9wb3ixSI9KJ3uzPc+Fkpu8qWqSoxeQ3fbChtU1fDiLwEnyC9urrH90cOjeDBayQoM5+yy/cVCt7RFdB2o/ddRnZkOE4NqG21il1ZAZSgAN0cDH4bXlXvFomH6biINxMpWswPC7oFV3guImhoyLLsBzoO8GiZWRgDnACEolhw2RRh1WZnPWkAEYMJRBMAxNYPdbYqe8Sik4old3SxS0JkN5OfH6XaCCVYFi6gKLwXuKWH9FBMXVQFAVlxN5kecZDDd8GeXWzPwo694XYq4Pt6qyXz3l6JfZ4nb2mITx19HFPFVhOwIDAQAB}
+  # 沙箱网关；正式环境改为 https://openapi.alipay.com/gateway.do
+  gateway: ${ALIPAY_GATEWAY:https://openapi-sandbox.dl.alipaydev.com/gateway.do}
+  # 支付宝异步通知地址：必须是公网可访问地址（本地开发用内网穿透），对应后端 /pay/alipay/notify
+  notify-url: ${ALIPAY_NOTIFY_URL:http://localhost:8080/pay/alipay/notify}
+  # 支付完成后浏览器跳回的后端地址，对应后端 /pay/alipay/return
+  return-url: ${ALIPAY_RETURN_URL:http://localhost:8080/pay/alipay/return}
+  # 后端处理完 return 后再重定向到的前端页面（会自动拼接 ?orderNo=xxx）
+  front-result-url: ${ALIPAY_FRONT_RESULT_URL:http://localhost:5173/order/pay-result}
+
 knife4j:
   enable: true
   basic:

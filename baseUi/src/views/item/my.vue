@@ -25,16 +25,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="交易类型" width="110">
-          <template #default="{ row }">
-            <el-tag :type="row.tradeType === 1 ? 'warning' : 'success'">
-              {{ row.tradeType === 1 ? '售卖' : '租赁' }}
-            </el-tag>
-          </template>
-        </el-table-column>
         <el-table-column label="价格" width="130">
           <template #default="{ row }">
-            ¥{{ Number(row.price).toFixed(2) }}{{ row.tradeType === 2 ? '/天' : '' }}
+            ¥{{ Number(row.price).toFixed(2) }}
           </template>
         </el-table-column>
         <el-table-column label="状态" width="100">
@@ -62,23 +55,11 @@
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑商品' : '发布商品'" width="680px">
       <el-form :model="form" label-width="90px">
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="分类" required>
-              <el-select v-model="form.categoryId" placeholder="请选择分类" style="width: 100%">
-                <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="交易类型" required>
-              <el-radio-group v-model="form.tradeType" @change="onTradeTypeChange">
-                <el-radio :value="1">售卖</el-radio>
-                <el-radio :value="2">租赁</el-radio>
-              </el-radio-group>
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <el-form-item label="分类" required>
+          <el-select v-model="form.categoryId" placeholder="请选择分类" style="width: 100%">
+            <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="标题" required>
           <el-input v-model="form.title" maxlength="120" show-word-limit />
         </el-form-item>
@@ -86,17 +67,12 @@
           <el-input v-model="form.description" type="textarea" :rows="4" maxlength="2000" show-word-limit />
         </el-form-item>
         <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item :label="form.tradeType === 1 ? '售卖价' : '日租金'" required>
+          <el-col :span="12">
+            <el-form-item label="售卖价" required>
               <el-input-number v-model="form.price" :min="0.01" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="8">
-            <el-form-item label="押金">
-              <el-input-number v-model="form.deposit" :min="0" :precision="2" :disabled="form.tradeType === 1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
+          <el-col :span="12">
             <el-form-item label="原价">
               <el-input-number v-model="form.originalPrice" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
@@ -143,6 +119,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { pageMyItems, createItem, updateItem, updateItemStatus, deleteItem } from '@/api/item'
@@ -150,6 +127,7 @@ import { listEnabledCategories } from '@/api/category'
 import { fileUrl } from '@/api/file'
 import { useUserStore } from '@/store/user'
 
+const route = useRoute()
 const userStore = useUserStore()
 const loading = ref(false)
 const submitting = ref(false)
@@ -162,7 +140,7 @@ const uploadFileList = ref([])
 const query = reactive({ page: 1, size: 10, keyword: '', status: null })
 const form = reactive({
   categoryId: null, title: '', description: '', coverImage: '', images: [],
-  tradeType: 1, price: null, deposit: 0, originalPrice: null,
+  price: null, originalPrice: null,
   conditionLevel: '', location: '', stock: 1
 })
 
@@ -186,7 +164,7 @@ async function load() {
 function resetForm() {
   Object.assign(form, {
     categoryId: null, title: '', description: '', coverImage: '', images: [],
-    tradeType: 1, price: null, deposit: 0, originalPrice: null,
+    price: null, originalPrice: null,
     conditionLevel: '', location: '', stock: 1
   })
   uploadFileList.value = []
@@ -203,7 +181,7 @@ function openEdit(row) {
   Object.assign(form, {
     categoryId: row.categoryId, title: row.title, description: row.description || '',
     coverImage: row.coverImage || '', images: row.images?.length ? [...row.images] : [],
-    tradeType: row.tradeType, price: row.price, deposit: row.deposit || 0,
+    price: row.price,
     originalPrice: row.originalPrice || null, conditionLevel: row.conditionLevel || '',
     location: row.location || '', stock: row.stock || 1
   })
@@ -211,10 +189,6 @@ function openEdit(row) {
     name: `image-${index}`, url: fileUrl(url), responseUrl: url
   }))
   dialogVisible.value = true
-}
-
-function onTradeTypeChange() {
-  if (form.tradeType === 1) form.deposit = 0
 }
 
 function syncImages() {
@@ -276,6 +250,9 @@ async function remove(row) {
 onMounted(async () => {
   categories.value = await listEnabledCategories()
   await load()
+  if (route.query.action === 'create') {
+    openCreate()
+  }
 })
 </script>
 

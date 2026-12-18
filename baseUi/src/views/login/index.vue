@@ -1,7 +1,7 @@
 <template>
   <div class="login-page">
     <el-card class="login-card">
-      <h2 style="margin: 0 0 6px">校园闲置与租赁平台</h2>
+      <h2 style="margin: 0 0 6px">校园二手闲置交易平台</h2>
       <p class="text-muted" style="margin: 0 0 24px">登录后可发布闲置、下单交易与管理后台</p>
 
       <el-form :model="form" @keyup.enter="handleLogin">

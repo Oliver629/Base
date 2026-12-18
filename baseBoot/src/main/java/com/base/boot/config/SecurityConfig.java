@@ -88,7 +88,9 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/favicon.ico",
                                 "/error",
-                                "/uploads/**"
+                                "/uploads/**",
+                                "/pay/alipay/notify",
+                                "/pay/alipay/return"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/items/my", "/categories/all").authenticated()
                         .requestMatchers(HttpMethod.GET, "/categories", "/categories/*", "/items", "/items/*").permitAll()

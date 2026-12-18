@@ -150,7 +150,6 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
                 wrapper.and(w -> w.like(Item::getTitle, kw).or().like(Item::getDescription, kw));
             }
             wrapper.eq(query.getCategoryId() != null, Item::getCategoryId, query.getCategoryId())
-                    .eq(query.getTradeType() != null, Item::getTradeType, query.getTradeType())
                     .ge(query.getMinPrice() != null, Item::getPrice, query.getMinPrice())
                     .le(query.getMaxPrice() != null, Item::getPrice, query.getMaxPrice());
 
@@ -174,14 +173,7 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
         item.setCategoryId(request.getCategoryId());
         item.setTitle(request.getTitle().trim());
         item.setDescription(request.getDescription());
-        item.setTradeType(request.getTradeType());
         item.setPrice(request.getPrice());
-        // 售卖类型押金强制为 0；租赁类型未传押金则默认 0
-        if (Objects.equals(request.getTradeType(), 1)) {
-            item.setDeposit(BigDecimal.ZERO);
-        } else {
-            item.setDeposit(request.getDeposit() != null ? request.getDeposit() : BigDecimal.ZERO);
-        }
         item.setOriginalPrice(request.getOriginalPrice());
         item.setConditionLevel(StringUtils.hasText(request.getConditionLevel()) ? request.getConditionLevel().trim() : "9成新");
         item.setLocation(request.getLocation());

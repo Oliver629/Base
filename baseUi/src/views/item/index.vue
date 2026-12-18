@@ -2,21 +2,18 @@
   <div class="market-page">
     <el-card shadow="never" class="filter-card">
       <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="搜索商品名称或描述" clearable style="width: 260px" @keyup.enter="load" />
-        <el-select v-model="query.categoryId" placeholder="全部分类" clearable style="width: 150px" @change="load">
+        <el-input v-model="query.keyword" placeholder="搜索商品名称或描述" clearable style="width: 260px" @keyup.enter="handleSearch" />
+        <el-select v-model="query.categoryId" placeholder="全部分类" clearable style="width: 150px">
           <el-option v-for="category in categories" :key="category.id" :label="category.name" :value="category.id" />
         </el-select>
-        <el-select v-model="query.tradeType" placeholder="交易类型" clearable style="width: 130px" @change="load">
-          <el-option label="二手售卖" :value="1" />
-          <el-option label="闲置租赁" :value="2" />
-        </el-select>
-        <el-select v-model="query.sortBy" style="width: 130px" @change="load">
+        <el-select v-model="query.sortBy" placeholder="排序方式" clearable style="width: 130px">
           <el-option label="最新发布" value="latest" />
           <el-option label="价格从低到高" value="price_asc" />
           <el-option label="价格从高到低" value="price_desc" />
           <el-option label="浏览最多" value="views" />
         </el-select>
-        <el-button type="primary" @click="load">搜索</el-button>
+        <el-button type="primary" @click="handleSearch">搜索</el-button>
+        <el-button @click="resetQuery">重置</el-button>
       </div>
     </el-card>
 
@@ -30,15 +27,12 @@
           <div class="item-body">
             <div class="item-title">{{ item.title }}</div>
             <div class="item-meta">
-              <el-tag size="small" :type="item.tradeType === 1 ? 'warning' : 'success'">
-                {{ item.tradeType === 1 ? '二手售卖' : '闲置租赁' }}
-              </el-tag>
+              <el-tag size="small" type="warning">二手闲置</el-tag>
               <span>{{ item.categoryName }}</span>
             </div>
             <div class="item-price">
               <b>¥{{ formatPrice(item.price) }}</b>
-              <span v-if="item.tradeType === 2">/天</span>
-              <span v-if="item.tradeType === 2" class="deposit">押金 ¥{{ formatPrice(item.deposit) }}</span>
+              <span v-if="item.originalPrice" class="original-price">¥{{ formatPrice(item.originalPrice) }}</span>
             </div>
             <div class="item-footer">
               <span>{{ item.location || '地点待定' }}</span>
@@ -65,19 +59,18 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { pagePublicItems } from '@/api/item'
 import { listEnabledCategories } from '@/api/category'
 import { fileUrl } from '@/api/file'
 
-const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const categories = ref([])
-const query = reactive({ page: 1, size: 12, keyword: '', categoryId: null, tradeType: null, sortBy: 'latest' })
+const query = reactive({ page: 1, size: 12, keyword: '', categoryId: undefined, sortBy: undefined })
 
 function formatPrice(value) {
   return Number(value || 0).toFixed(2)
@@ -94,25 +87,24 @@ async function load() {
   }
 }
 
+function handleSearch() {
+  query.page = 1
+  load()
+}
+
+function resetQuery() {
+  query.keyword = ''
+  query.categoryId = undefined
+  query.sortBy = undefined
+  query.page = 1
+  load()
+}
+
 function openDetail(id) {
   router.push(`/market/item/${id}`)
 }
 
-function syncTradeTypeFromRoute() {
-  const t = route.query.tradeType
-  query.tradeType = t ? Number(t) : null
-  query.page = 1
-}
-
-watch(() => route.query.tradeType, () => {
-  if (route.path === '/market') {
-    syncTradeTypeFromRoute()
-    load()
-  }
-})
-
 onMounted(async () => {
-  syncTradeTypeFromRoute()
   categories.value = await listEnabledCategories()
   await load()
 })
@@ -130,7 +122,7 @@ onMounted(async () => {
 .item-meta { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; color: #909399; font-size: 12px; }
 .item-price { margin-top: 10px; color: #f56c6c; }
 .item-price b { font-size: 20px; }
-.deposit { margin-left: 8px; color: #909399; font-size: 12px; }
+.original-price { margin-left: 8px; color: #909399; font-size: 12px; text-decoration: line-through; }
 .item-footer { margin-top: 10px; display: flex; justify-content: space-between; color: #909399; font-size: 12px; }
 .detail-title { margin: 0 0 10px; }
 .detail-price { color: #f56c6c; font-size: 26px; font-weight: 700; margin: 14px 0; }

@@ -22,6 +22,7 @@
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
         <jjwt.version>0.11.5</jjwt.version>
         <knife4j.version>4.5.0</knife4j.version>
+        <alipay-sdk.version>4.40.1112.ALL</alipay-sdk.version>
     </properties>
 
     <dependencies>
@@ -72,6 +73,13 @@
             <groupId>com.github.xiaoymin</groupId>
             <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
             <version>${knife4j.version}</version>
+        </dependency>
+
+        <!-- 支付宝开放平台 SDK：电脑/手机网站支付、退款、资金预授权（押金冻结） -->
+        <dependency>
+            <groupId>com.alipay.sdk</groupId>
+            <artifactId>alipay-sdk-java</artifactId>
+            <version>${alipay-sdk.version}</version>
         </dependency>
 
         <dependency>

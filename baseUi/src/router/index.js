@@ -23,7 +23,7 @@ export const constantRoutes = [
         path: 'market',
         name: 'Market',
         component: () => import('@/views/item/index.vue'),
-        meta: { title: '闲置与租赁广场', public: true }
+        meta: { title: '校园闲置广场', public: true }
       },
       {
         path: 'market/item/:id',
@@ -32,10 +32,39 @@ export const constantRoutes = [
         meta: { title: '商品详情', public: true }
       },
       {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        redirect: '/profile/orders',
+        meta: { title: '个人中心', portalAuth: true },
+        children: [
+          {
+            path: 'orders',
+            name: 'ProfileOrders',
+            component: () => import('@/views/order/my.vue'),
+            meta: { title: '我的订单', portalAuth: true }
+          },
+          {
+            path: 'items',
+            name: 'ProfileItems',
+            component: () => import('@/views/item/my.vue'),
+            meta: { title: '我的发布', portalAuth: true }
+          }
+        ]
+      },
+      {
         path: 'my-items',
-        name: 'PortalMyItems',
-        component: () => import('@/views/item/my.vue'),
-        meta: { title: '我的发布', portalAuth: true }
+        redirect: to => ({ path: '/profile/items', query: to.query })
+      },
+      {
+        path: 'my-orders',
+        redirect: to => ({ path: '/profile/orders', query: to.query })
+      },
+      {
+        path: 'order/pay-result',
+        name: 'OrderPayResult',
+        component: () => import('@/views/order/payResult.vue'),
+        meta: { title: '支付结果', portalAuth: true }
       }
     ]
   },
@@ -111,7 +140,7 @@ router.beforeEach((to, from, next) => {
     return
   }
   // 访问后台管理路由时，校验是否拥有后台管理权限码（普通用户拦截回前台）
-  const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage']
+  const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']
   if (!to.meta?.portalAuth && !ADMIN_PERMS.some(code => userStore.hasPermission(code))) {
     next('/market')
     return
