@@ -18,7 +18,7 @@ spring:
     time-zone: Asia/Shanghai
   sql:
     init:
-      mode: always
+      mode: never
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
       continue-on-error: false
@@ -37,6 +37,16 @@ jwt:
   # 生产环境请通过环境变量 JWT_SECRET 覆盖，且长度不少于 32 字节
   secret: ${JWT_SECRET:baseboot-secret-key-please-change-in-prod}
   expiration: 86400000
+
+# 校园邮箱注册与验证码配置
+auth:
+  email-code:
+    # 允许注册的学校邮箱域名
+    allowed-domain: ${AUTH_ALLOWED_EMAIL_DOMAIN:ahu.edu.cn}
+    # true=开发模拟模式（验证码打印到控制台并返回给前端方便测试）；接入真实邮件后改为 false
+    mock: ${AUTH_EMAIL_MOCK:true}
+    expire-minutes: 5
+    cooldown-seconds: 60
 
 upload:
   dir: ./uploads

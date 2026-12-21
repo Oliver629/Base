@@ -63,7 +63,19 @@
               >
                 {{ detail.stock <= 0 || detail.status !== 1 ? '暂不可下单' : '立即购买' }}
               </el-button>
-              <el-button size="large" plain @click="handleFavoriteClick">收藏商品</el-button>
+              <el-button
+                size="large"
+                :type="favoriteState.favorited ? 'warning' : 'default'"
+                :plain="!favoriteState.favorited"
+                :loading="favoriting"
+                @click="handleFavoriteClick"
+              >
+                <el-icon><component :is="favoriteState.favorited ? 'StarFilled' : 'Star'" /></el-icon>
+                <span style="margin-left: 6px">
+                  {{ favoriteState.favorited ? '已收藏' : '收藏商品' }}
+                  <template v-if="favoriteState.count > 0">({{ favoriteState.count }})</template>
+                </span>
+              </el-button>
             </div>
           </el-col>
         </el-row>
@@ -75,6 +87,126 @@
           <p class="description-text">{{ detail.description || '卖家暂无详细描述。' }}</p>
         </div>
       </template>
+    </el-card>
+
+    <!-- 商品留言咨询区 -->
+    <el-card v-if="detail" shadow="never" class="comment-card">
+      <template #header>
+        <div class="comment-header">
+          <span class="comment-title">留言咨询</span>
+          <span class="comment-total">共 {{ totalCommentCount }} 条</span>
+        </div>
+      </template>
+
+      <!-- 发表一级留言 -->
+      <div class="comment-editor">
+        <template v-if="userStore.token">
+          <el-input
+            v-model="commentContent"
+            type="textarea"
+            :rows="3"
+            maxlength="500"
+            show-word-limit
+            placeholder="有什么想了解的？向卖家留言咨询吧（如成色细节、面交时间地点等）..."
+          />
+          <div class="editor-actions">
+            <el-button
+              type="primary"
+              :loading="submittingComment"
+              :disabled="!commentContent.trim()"
+              @click="submitComment(0)"
+            >
+              发表留言
+            </el-button>
+          </div>
+        </template>
+        <div v-else class="guest-comment-tip">
+          <span>登录后即可向卖家留言咨询</span>
+          <el-button type="primary" size="small" @click="ensureLogin">立即登录</el-button>
+        </div>
+      </div>
+
+      <el-divider />
+
+      <!-- 留言列表 -->
+      <div v-loading="commentsLoading" class="comment-list">
+        <el-empty v-if="!commentsLoading && commentList.length === 0" description="暂无留言，快来抢沙发吧~" />
+
+        <div v-for="comment in commentList" :key="comment.id" class="comment-item">
+          <el-avatar :size="36" :src="comment.userAvatar ? fileUrl(comment.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+          <div class="comment-body">
+            <div class="comment-meta">
+              <span class="comment-author">{{ comment.userNickname || '校园用户' }}</span>
+              <el-tag v-if="comment.isSeller" size="small" type="warning" effect="dark">卖家</el-tag>
+              <span class="comment-time">{{ comment.createTime }}</span>
+            </div>
+            <div class="comment-content">{{ comment.content }}</div>
+            <div class="comment-actions">
+              <el-button link type="primary" size="small" @click="openReplyBox(comment)">
+                回复
+              </el-button>
+              <el-button
+                v-if="canDeleteComment(comment)"
+                link
+                type="danger"
+                size="small"
+                @click="handleDeleteComment(comment, true)"
+              >
+                删除
+              </el-button>
+            </div>
+
+            <!-- 回复输入框 -->
+            <div v-if="replyingCommentId === comment.id" class="reply-editor">
+              <el-input
+                v-model="replyContent"
+                type="textarea"
+                :rows="2"
+                maxlength="500"
+                show-word-limit
+                :placeholder="`回复 ${comment.userNickname || '校园用户'}...`"
+              />
+              <div class="reply-editor-actions">
+                <el-button size="small" @click="cancelReply">取消</el-button>
+                <el-button
+                  type="primary"
+                  size="small"
+                  :loading="submittingComment"
+                  :disabled="!replyContent.trim()"
+                  @click="submitComment(comment.id)"
+                >
+                  发送回复
+                </el-button>
+              </div>
+            </div>
+
+            <!-- 楼内回复列表 -->
+            <div v-if="comment.replies && comment.replies.length > 0" class="reply-list">
+              <div v-for="reply in comment.replies" :key="reply.id" class="reply-item">
+                <el-avatar :size="28" :src="reply.userAvatar ? fileUrl(reply.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+                <div class="comment-body">
+                  <div class="comment-meta">
+                    <span class="comment-author">{{ reply.userNickname || '校园用户' }}</span>
+                    <el-tag v-if="reply.isSeller" size="small" type="warning" effect="dark">卖家</el-tag>
+                    <span class="comment-time">{{ reply.createTime }}</span>
+                  </div>
+                  <div class="comment-content">{{ reply.content }}</div>
+                  <div v-if="canDeleteComment(reply)" class="comment-actions">
+                    <el-button
+                      link
+                      type="danger"
+                      size="small"
+                      @click="handleDeleteComment(reply, false)"
+                    >
+                      删除
+                    </el-button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </el-card>
 
     <!-- 创建订单弹窗 -->
@@ -155,11 +287,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { getItemDetail } from '@/api/item'
 import { fileUrl } from '@/api/file'
 import { createOrder } from '@/api/order'
 import { initiateAlipayPay, submitAlipayForm } from '@/api/pay'
+import { getFavoriteStatus, toggleFavorite } from '@/api/favorite'
+import { listItemComments, createComment, deleteComment } from '@/api/comment'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
@@ -174,6 +308,23 @@ const submittingOrder = ref(false)
 const payGuideVisible = ref(false)
 const paying = ref(false)
 const createdOrder = ref(null)
+
+const favoriting = ref(false)
+const favoriteState = reactive({
+  favorited: false,
+  count: 0
+})
+
+const commentsLoading = ref(false)
+const submittingComment = ref(false)
+const commentList = ref([])
+const commentContent = ref('')
+const replyingCommentId = ref(null)
+const replyContent = ref('')
+
+const totalCommentCount = computed(() =>
+  commentList.value.reduce((sum, item) => sum + 1 + (item.replies?.length || 0), 0)
+)
 
 const orderForm = reactive({
   contactName: '',
@@ -257,9 +408,94 @@ function goMyOrders() {
   router.push(`/profile/orders?orderNo=${createdOrder.value?.orderNo || ''}`)
 }
 
-function handleFavoriteClick() {
+async function handleFavoriteClick() {
+  if (!ensureLogin() || !detail.value) return
+  favoriting.value = true
+  try {
+    const res = await toggleFavorite(detail.value.id)
+    favoriteState.favorited = !!res.favorited
+    favoriteState.count = res.count ?? 0
+    ElMessage.success(favoriteState.favorited ? '已加入收藏' : '已取消收藏')
+  } finally {
+    favoriting.value = false
+  }
+}
+
+async function loadFavorite() {
+  try {
+    const res = await getFavoriteStatus(route.params.id)
+    favoriteState.favorited = !!res?.favorited
+    favoriteState.count = res?.count ?? 0
+  } catch {
+    // 忽略收藏状态加载异常，避免阻塞商品详情主流程
+  }
+}
+
+async function loadComments() {
+  commentsLoading.value = true
+  try {
+    commentList.value = (await listItemComments(route.params.id)) || []
+  } finally {
+    commentsLoading.value = false
+  }
+}
+
+function openReplyBox(comment) {
   if (!ensureLogin()) return
-  ElMessage.info('商品收藏功能即将接入！')
+  replyingCommentId.value = comment.id
+  replyContent.value = ''
+}
+
+function cancelReply() {
+  replyingCommentId.value = null
+  replyContent.value = ''
+}
+
+async function submitComment(parentId) {
+  if (!ensureLogin() || !detail.value) return
+  const text = (parentId ? replyContent.value : commentContent.value).trim()
+  if (!text) {
+    ElMessage.warning('请输入留言内容')
+    return
+  }
+  submittingComment.value = true
+  try {
+    await createComment({
+      itemId: detail.value.id,
+      parentId,
+      content: text
+    })
+    ElMessage.success(parentId ? '回复成功' : '留言成功')
+    if (parentId) {
+      cancelReply()
+    } else {
+      commentContent.value = ''
+    }
+    await loadComments()
+  } finally {
+    submittingComment.value = false
+  }
+}
+
+function canDeleteComment(comment) {
+  if (!userStore.token || !userStore.userInfo) return false
+  const currentUserId = userStore.userInfo.id
+  const isAdmin = (userStore.roles || []).includes('ADMIN')
+  return (
+    currentUserId === comment.userId ||
+    currentUserId === detail.value?.sellerId ||
+    isAdmin
+  )
+}
+
+async function handleDeleteComment(comment, isTopLevel) {
+  const tip = isTopLevel
+    ? '确定要删除这条留言吗？删除一级留言将同时删除其楼内回复。'
+    : '确定要删除这条回复吗？'
+  await ElMessageBox.confirm(tip, '删除确认', { type: 'warning' })
+  await deleteComment(comment.id)
+  ElMessage.success('删除成功')
+  await loadComments()
 }
 
 onMounted(async () => {
@@ -268,6 +504,10 @@ onMounted(async () => {
     detail.value = await getItemDetail(route.params.id)
   } finally {
     loading.value = false
+  }
+  if (detail.value) {
+    loadFavorite()
+    loadComments()
   }
 })
 </script>
@@ -397,5 +637,136 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
+}
+
+.comment-card {
+  margin-top: 16px;
+  border-radius: 10px;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.comment-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.comment-total {
+  font-size: 13px;
+  color: #909399;
+}
+
+.editor-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.guest-comment-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  color: #606266;
+  font-size: 14px;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.comment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.comment-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.comment-avatar {
+  flex-shrink: 0;
+}
+
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.comment-author {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.comment-time {
+  font-size: 12px;
+  color: #909399;
+}
+
+.comment-content {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #303133;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comment-actions {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reply-editor {
+  margin-top: 10px;
+  padding: 12px;
+  background: #f8f9fb;
+  border-radius: 8px;
+}
+
+.reply-editor-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.reply-list {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #f8f9fb;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reply-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 </style>

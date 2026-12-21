@@ -33,7 +33,8 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, component, icon, permission, sort, visible) VALUES
     (4, 0, '闲置市场', 'C', '/item', 'item/index', 'Goods', '', 4, 1),
     (5, 0, '我的发布', 'C', '/item/my', 'item/my', 'Sell', '', 5, 1),
-    (6, 0, '分类管理', 'C', '/category', 'category/index', 'Grid', 'system:category:list', 6, 1);
+    (6, 0, '分类管理', 'C', '/category', 'category/index', 'Grid', 'system:category:list', 6, 1),
+    (9, 0, '商品管理', 'C', '/item/manage', 'item/manage', 'GoodsFilled', 'biz:item:manage', 9, 1);
 
 -- 分类管理 & 商品管理按钮权限（仅 ADMIN 下发，普通用户看不到分类管理菜单）
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, component, icon, permission, sort, visible) VALUES
@@ -43,7 +44,7 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, componen
     (40, 4, '商品管理(管理员)', 'F', '', '', '', 'biz:item:manage', 1, 0);
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
-    (1, 4), (1, 5), (1, 6), (1, 30), (1, 31), (1, 32), (1, 40),
+    (1, 4), (1, 5), (1, 6), (1, 9), (1, 30), (1, 31), (1, 32), (1, 40),
     (2, 4), (2, 5);
 
 -- 示例数据

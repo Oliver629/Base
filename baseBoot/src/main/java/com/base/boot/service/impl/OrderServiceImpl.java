@@ -1,24 +1,24 @@
 package com.base.boot.service.impl;
 
-import com.alipay.api.response.AlipayTradeRefundResponse;
+import com.alipay.api.response.AlipayTradeQueryResponse;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.base.boot.config.AlipayProperties;
 import com.base.boot.config.OrderProperties;
 import com.base.boot.dto.OrderCreateRequest;
 import com.base.boot.dto.OrderQuery;
 import com.base.boot.entity.Item;
 import com.base.boot.entity.Order;
-import com.base.boot.entity.PayRecord;
 import com.base.boot.entity.User;
 import com.base.boot.exception.BusinessException;
 import com.base.boot.mapper.ItemMapper;
 import com.base.boot.mapper.OrderMapper;
-import com.base.boot.mapper.PayRecordMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.payment.AlipayGatewayClient;
+import com.base.boot.payment.OrderRefundHelper;
 import com.base.boot.service.OrderService;
 import com.base.boot.vo.OrderVO;
 import lombok.RequiredArgsConstructor;
@@ -51,9 +51,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     private final ItemMapper itemMapper;
     private final UserMapper userMapper;
-    private final PayRecordMapper payRecordMapper;
     private final OrderProperties orderProperties;
+    private final AlipayProperties alipayProperties;
     private final AlipayGatewayClient alipayGatewayClient;
+    private final OrderRefundHelper orderRefundHelper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -213,18 +214,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private void doCancelAndRefund(Order order, String cancelReason) {
         LocalDateTime now = LocalDateTime.now();
 
+        // 兜底核实：若本地显示未支付但已发起过支付宝付款，取消前先向支付宝查单，防止“已扣款未同步”漏退款
+        if (Objects.equals(order.getPayStatus(), 0)
+                && StringUtils.hasText(order.getPayOutTradeNo())
+                && alipayProperties.isConfigured()) {
+            AlipayTradeQueryResponse tradeResp = alipayGatewayClient.queryTrade(order.getPayOutTradeNo());
+            if (tradeResp != null && tradeResp.isSuccess()
+                    && ("TRADE_SUCCESS".equals(tradeResp.getTradeStatus())
+                    || "TRADE_FINISHED".equals(tradeResp.getTradeStatus()))) {
+                order.setPayStatus(1);
+                order.setPayTradeNo(tradeResp.getTradeNo());
+                order.setPayTime(now);
+                orderRefundHelper.markPayRecordSuccess(order.getPayOutTradeNo(), tradeResp.getTradeNo(), tradeResp.getBody());
+                log.info("取消订单前查单发现支付宝已付款，将自动执行原路退款 orderNo={} tradeNo={}",
+                        order.getOrderNo(), tradeResp.getTradeNo());
+            }
+        }
+
         if (Objects.equals(order.getPayStatus(), 1)) {
-            String refundReqNo = "REF" + order.getOrderNo();
-            AlipayTradeRefundResponse resp = alipayGatewayClient.refundTrade(
-                    order.getPayOutTradeNo(),
-                    order.getPayTradeNo(),
-                    refundReqNo,
-                    order.getPayAmount(),
-                    cancelReason);
-            saveRefundRecord(order, refundReqNo, resp.getTradeNo(), order.getPayAmount(), resp.getBody());
-            order.setPayStatus(2);
-            order.setRefundAmount(order.getPayAmount());
-            order.setRefundTime(now);
+            orderRefundHelper.refundAndRecord(order, cancelReason);
         } else if (StringUtils.hasText(order.getPayOutTradeNo())) {
             alipayGatewayClient.closeTradeQuietly(order.getPayOutTradeNo());
         }
@@ -234,6 +242,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .in(Order::getStatus, 0, 1)
                 .set(Order::getStatus, 5)
                 .set(Order::getPayStatus, order.getPayStatus())
+                .set(Order::getPayTradeNo, order.getPayTradeNo())
+                .set(Order::getPayTime, order.getPayTime())
                 .set(Order::getRefundAmount, order.getRefundAmount())
                 .set(Order::getRefundTime, order.getRefundTime())
                 .set(Order::getCancelTime, now)
@@ -242,28 +252,6 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (updated) {
             itemMapper.releaseStock(order.getItemId());
         }
-    }
-
-    private void saveRefundRecord(Order order, String outBizNo, String alipayNo, BigDecimal amount, String rawBody) {
-        PayRecord existing = payRecordMapper.selectOne(Wrappers.<PayRecord>lambdaQuery()
-                .eq(PayRecord::getOutBizNo, outBizNo));
-        if (existing != null) {
-            existing.setAlipayNo(alipayNo);
-            existing.setStatus(1);
-            existing.setNotifyData(rawBody);
-            payRecordMapper.updateById(existing);
-            return;
-        }
-        PayRecord record = new PayRecord();
-        record.setOrderId(order.getId());
-        record.setOrderNo(order.getOrderNo());
-        record.setBizType("REFUND");
-        record.setOutBizNo(outBizNo);
-        record.setAlipayNo(alipayNo);
-        record.setAmount(amount);
-        record.setStatus(1);
-        record.setNotifyData(rawBody);
-        payRecordMapper.insert(record);
     }
 
     private LambdaQueryWrapper<Order> buildQueryWrapper(OrderQuery query) {

@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,6 +48,16 @@ public class ItemController {
                                          @RequestParam(defaultValue = "10") Integer size,
                                          ItemQuery query) {
         return Result.ok(itemService.pageMyItems(userDetails.getUsername(), query,
+                new Page<>(Math.max(page, 1), Math.max(size, 1))));
+    }
+
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "管理员分页查询全平台商品（含下架/交易中/已售出）")
+    public Result<IPage<ItemVO>> adminItems(@RequestParam(defaultValue = "1") Integer page,
+                                            @RequestParam(defaultValue = "10") Integer size,
+                                            ItemQuery query) {
+        return Result.ok(itemService.pageAdminItems(query,
                 new Page<>(Math.max(page, 1), Math.max(size, 1))));
     }
 

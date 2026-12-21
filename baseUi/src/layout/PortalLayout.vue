@@ -23,7 +23,11 @@
               @click="router.push('/dashboard')"
             >管理中心</el-button>
             <div class="user-trigger" title="进入个人中心" @click="goProfile">
-              <el-avatar :size="30" icon="UserFilled" />
+              <el-avatar
+                :size="30"
+                :src="userStore.userInfo?.avatar ? fileUrl(userStore.userInfo.avatar) : ''"
+                icon="UserFilled"
+              />
               <span class="nickname">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '用户' }}</span>
             </div>
             <el-button link type="info" @click="handleLogout">退出登录</el-button>
@@ -62,6 +66,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { fileUrl } from '@/api/file'
 
 const route = useRoute()
 const router = useRouter()

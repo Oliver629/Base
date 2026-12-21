@@ -11,6 +11,7 @@ import com.base.boot.mapper.OrderMapper;
 import com.base.boot.mapper.PayRecordMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.payment.AlipayGatewayClient;
+import com.base.boot.payment.OrderRefundHelper;
 import com.base.boot.service.OrderService;
 import com.base.boot.service.PaymentService;
 import com.base.boot.vo.OrderVO;
@@ -37,6 +38,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final UserMapper userMapper;
     private final OrderService orderService;
     private final AlipayGatewayClient alipayGatewayClient;
+    private final OrderRefundHelper orderRefundHelper;
     private final AlipayProperties alipayProperties;
     private final ObjectMapper objectMapper;
 
@@ -169,8 +171,11 @@ public class PaymentServiceImpl implements PaymentService {
                     && ("TRADE_SUCCESS".equals(tradeResp.getTradeStatus())
                     || "TRADE_FINISHED".equals(tradeResp.getTradeStatus()))) {
                 markOrderPaid(order, tradeResp.getTradeNo(), tradeResp.getBody());
+                return;
             }
         }
+        // 兜底：若订单此前已被取消(status=5)但支付状态为已支付(payStatus=1)，同步时自动触发补偿退款
+        compensateRefundIfCancelled(order.getId());
     }
 
     private void markOrderPaid(Order order, String tradeNo, String rawNotify) {
@@ -183,14 +188,38 @@ public class PaymentServiceImpl implements PaymentService {
                 .set(Order::getPayTime, now));
 
         if (updated > 0) {
-            markRecordSuccess(order.getPayOutTradeNo(), tradeNo, rawNotify);
+            orderRefundHelper.markPayRecordSuccess(order.getPayOutTradeNo(), tradeNo, rawNotify);
             log.info("订单支付确认成功 orderNo={} tradeNo={}", order.getOrderNo(), tradeNo);
         }
 
-        orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+        int advanced = orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
                 .eq(Order::getId, order.getId())
                 .eq(Order::getStatus, 0)
                 .set(Order::getStatus, 1));
+
+        if (advanced == 0) {
+            compensateRefundIfCancelled(order.getId());
+        }
+    }
+
+    /** 订单已取消(status=5)但已付款未退(payStatus=1)时，自动发起支付宝原路退款。 */
+    private void compensateRefundIfCancelled(Long orderId) {
+        Order latest = orderMapper.selectById(orderId);
+        if (latest == null
+                || !Objects.equals(latest.getStatus(), 5)
+                || !Objects.equals(latest.getPayStatus(), 1)
+                || !alipayProperties.isConfigured()) {
+            return;
+        }
+        LocalDateTime refundTime = orderRefundHelper.refundAndRecord(latest, "订单已取消，系统自动补偿退款");
+        orderMapper.update(null, Wrappers.<Order>lambdaUpdate()
+                .eq(Order::getId, latest.getId())
+                .eq(Order::getStatus, 5)
+                .eq(Order::getPayStatus, 1)
+                .set(Order::getPayStatus, 2)
+                .set(Order::getRefundAmount, latest.getPayAmount())
+                .set(Order::getRefundTime, refundTime));
+        log.info("已取消订单自动补偿退款完成 orderNo={} refundAmount={}", latest.getOrderNo(), latest.getPayAmount());
     }
 
     private void upsertPendingRecord(Order order, String channel, String outBizNo, BigDecimal amount) {
@@ -210,17 +239,6 @@ public class PaymentServiceImpl implements PaymentService {
         record.setAmount(amount);
         record.setStatus(0);
         payRecordMapper.insert(record);
-    }
-
-    private void markRecordSuccess(String outBizNo, String alipayNo, String rawNotify) {
-        if (!StringUtils.hasText(outBizNo)) {
-            return;
-        }
-        payRecordMapper.update(null, Wrappers.<PayRecord>lambdaUpdate()
-                .eq(PayRecord::getOutBizNo, outBizNo)
-                .set(PayRecord::getAlipayNo, alipayNo)
-                .set(PayRecord::getStatus, 1)
-                .set(PayRecord::getNotifyData, rawNotify));
     }
 
     private Order requirePayableOrderForBuyer(String orderNo, Long buyerId) {

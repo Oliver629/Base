@@ -65,9 +65,15 @@ const router = useRouter()
 const userStore = useUserStore()
 const isCollapse = ref(false)
 
-// 菜单来自后端 sys_menu；首页兜底，保证任何账号都能看到
+// 菜单来自后端 sys_menu；首页兜底，保证任何账号都能看到；后台侧边栏隐藏前台个人中心的“我的发布/我的订单”以及“示例公告”入口
+const HIDDEN_BACKEND_PATHS = new Set(['/item/my', '/order/my', '/notice'])
+
 const menus = computed(() => {
-  const list = (userStore.menus || []).filter(menu => menu.menuType === 'C' && menu.visible !== 0)
+  const list = (userStore.menus || []).filter(menu => {
+    if (menu.menuType !== 'C' || menu.visible === 0) return false
+    const normalizedPath = menu.path?.startsWith('/') ? menu.path : `/${menu.path || ''}`
+    return !HIDDEN_BACKEND_PATHS.has(normalizedPath)
+  })
   if (!list.some(menu => menu.path === '/dashboard')) {
     list.unshift({ id: 0, path: '/dashboard', menuName: '首页', icon: 'House' })
   }

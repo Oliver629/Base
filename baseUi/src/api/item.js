@@ -12,6 +12,10 @@ export function pageMyItems(params) {
   return request.get('/items/my', { params })
 }
 
+export function pageAdminItems(params) {
+  return request.get('/items/admin', { params })
+}
+
 export function createItem(data) {
   return request.post('/items', data)
 }

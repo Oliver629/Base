@@ -65,6 +65,16 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
     }
 
     @Override
+    public IPage<ItemVO> pageAdminItems(ItemQuery query, Page<Item> page) {
+        LambdaQueryWrapper<Item> wrapper = buildQueryWrapper(query);
+        if (query != null) {
+            wrapper.eq(query.getStatus() != null, Item::getStatus, query.getStatus())
+                    .eq(query.getSellerId() != null, Item::getSellerId, query.getSellerId());
+        }
+        return toVOPage(baseMapper.selectPage(page, wrapper));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public ItemVO getDetail(Long id, String currentUsername) {
         Item item = getById(id);
@@ -223,10 +233,14 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
 
     private IPage<ItemVO> toVOPage(IPage<Item> itemPage) {
         Page<ItemVO> voPage = new Page<>(itemPage.getCurrent(), itemPage.getSize(), itemPage.getTotal());
-        List<Item> records = itemPage.getRecords();
-        if (records.isEmpty()) {
-            voPage.setRecords(Collections.emptyList());
-            return voPage;
+        voPage.setRecords(toVOList(itemPage.getRecords()));
+        return voPage;
+    }
+
+    @Override
+    public List<ItemVO> toVOList(List<Item> records) {
+        if (records == null || records.isEmpty()) {
+            return Collections.emptyList();
         }
 
         Set<Long> categoryIds = records.stream().map(Item::getCategoryId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -239,7 +253,7 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
                 userMapper.selectBatchIds(sellerIds).stream()
                         .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
 
-        List<ItemVO> voList = records.stream().map(item -> {
+        return records.stream().map(item -> {
             ItemVO vo = new ItemVO();
             BeanUtils.copyProperties(item, vo);
             vo.setImages(deserializeImages(item.getImages()));
@@ -254,9 +268,6 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
             }
             return vo;
         }).toList();
-
-        voPage.setRecords(voList);
-        return voPage;
     }
 
     private String serializeImages(List<String> images) {

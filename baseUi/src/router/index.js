@@ -49,12 +49,28 @@ export const constantRoutes = [
             name: 'ProfileItems',
             component: () => import('@/views/item/my.vue'),
             meta: { title: '我的发布', portalAuth: true }
+          },
+          {
+            path: 'favorites',
+            name: 'ProfileFavorites',
+            component: () => import('@/views/favorite/my.vue'),
+            meta: { title: '我的收藏', portalAuth: true }
+          },
+          {
+            path: 'settings',
+            name: 'ProfileSettings',
+            component: () => import('@/views/profile/settings.vue'),
+            meta: { title: '账号设置', portalAuth: true }
           }
         ]
       },
       {
         path: 'my-items',
         redirect: to => ({ path: '/profile/items', query: to.query })
+      },
+      {
+        path: 'my-favorites',
+        redirect: to => ({ path: '/profile/favorites', query: to.query })
       },
       {
         path: 'my-orders',

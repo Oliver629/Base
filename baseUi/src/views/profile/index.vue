@@ -2,7 +2,12 @@
   <div class="profile-layout">
     <aside class="profile-aside">
       <div class="user-card">
-        <el-avatar :size="52" icon="UserFilled" class="user-avatar" />
+        <el-avatar
+          :size="52"
+          :src="userStore.userInfo?.avatar ? fileUrl(userStore.userInfo.avatar) : ''"
+          icon="UserFilled"
+          class="user-avatar"
+        />
         <div class="user-name">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '校园用户' }}</div>
         <div class="user-account">@{{ userStore.userInfo?.username || '-' }}</div>
         <el-tag size="small" :type="isAdmin ? 'danger' : 'info'" class="role-tag">
@@ -22,6 +27,14 @@
         <el-menu-item index="/profile/items">
           <el-icon><Box /></el-icon>
           <span>我的发布</span>
+        </el-menu-item>
+        <el-menu-item index="/profile/favorites">
+          <el-icon><Star /></el-icon>
+          <span>我的收藏</span>
+        </el-menu-item>
+        <el-menu-item index="/profile/settings">
+          <el-icon><User /></el-icon>
+          <span>账号设置</span>
         </el-menu-item>
         <el-menu-item v-if="hasAdminAccess" index="/dashboard">
           <el-icon><Setting /></el-icon>
@@ -43,6 +56,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { fileUrl } from '@/api/file'
 
 const route = useRoute()
 const userStore = useUserStore()

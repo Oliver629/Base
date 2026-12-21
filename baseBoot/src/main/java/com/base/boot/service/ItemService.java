@@ -8,11 +8,17 @@ import com.base.boot.dto.ItemSaveRequest;
 import com.base.boot.entity.Item;
 import com.base.boot.vo.ItemVO;
 
+import java.util.List;
+
 public interface ItemService extends IService<Item> {
+
+    List<ItemVO> toVOList(List<Item> items);
 
     IPage<ItemVO> pagePublicItems(ItemQuery query, Page<Item> page);
 
     IPage<ItemVO> pageMyItems(String username, ItemQuery query, Page<Item> page);
+
+    IPage<ItemVO> pageAdminItems(ItemQuery query, Page<Item> page);
 
     ItemVO getDetail(Long id, String currentUsername);
 

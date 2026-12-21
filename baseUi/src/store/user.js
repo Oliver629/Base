@@ -34,6 +34,15 @@ export const useUserStore = defineStore('user', {
       localStorage.setItem('base_token', token)
     },
 
+    setUserInfo(info) {
+      this.userInfo = info
+      if (info) {
+        localStorage.setItem('base_user', JSON.stringify(info))
+      } else {
+        localStorage.removeItem('base_user')
+      }
+    },
+
     async login(payload) {
       const data = await login(payload)
       this.setToken(data.token)
