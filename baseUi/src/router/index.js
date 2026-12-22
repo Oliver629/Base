@@ -32,6 +32,12 @@ export const constantRoutes = [
         meta: { title: '商品详情', public: true }
       },
       {
+        path: 'user/:id',
+        name: 'UserPublicProfile',
+        component: () => import('@/views/user/public.vue'),
+        meta: { title: 'TA 的主页', public: true }
+      },
+      {
         path: 'profile',
         name: 'Profile',
         component: () => import('@/views/profile/index.vue'),
@@ -57,12 +63,22 @@ export const constantRoutes = [
             meta: { title: '我的收藏', portalAuth: true }
           },
           {
+            path: 'notifications',
+            redirect: to => ({ path: '/messages', query: to.query })
+          },
+          {
             path: 'settings',
             name: 'ProfileSettings',
             component: () => import('@/views/profile/settings.vue'),
             meta: { title: '账号设置', portalAuth: true }
           }
         ]
+      },
+      {
+        path: 'messages',
+        name: 'Messages',
+        component: () => import('@/views/notification/index.vue'),
+        meta: { title: '消息中心', portalAuth: true }
       },
       {
         path: 'my-items',

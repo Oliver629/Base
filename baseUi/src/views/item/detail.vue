@@ -26,7 +26,6 @@
 
           <el-col :xs="24" :md="13">
             <div class="tag-row">
-              <el-tag type="warning" effect="dark">二手闲置</el-tag>
               <el-tag type="info" plain>{{ detail.categoryName || '未分类' }}</el-tag>
               <el-tag v-if="detail.conditionLevel" plain>{{ detail.conditionLevel }}</el-tag>
             </div>
@@ -55,27 +54,94 @@
             </el-descriptions>
 
             <div class="action-bar">
-              <el-button
-                type="primary"
-                size="large"
-                :disabled="detail.stock <= 0 || detail.status !== 1"
-                @click="handleOrderClick"
+              <el-tooltip
+                :content="detail.stock <= 0 || detail.status !== 1 ? '该商品暂不可下单' : '下单购买并支持支付宝付款'"
+                placement="top"
               >
-                {{ detail.stock <= 0 || detail.status !== 1 ? '暂不可下单' : '立即购买' }}
-              </el-button>
-              <el-button
-                size="large"
-                :type="favoriteState.favorited ? 'warning' : 'default'"
-                :plain="!favoriteState.favorited"
-                :loading="favoriting"
-                @click="handleFavoriteClick"
+                <el-button
+                  type="primary"
+                  size="large"
+                  :disabled="detail.stock <= 0 || detail.status !== 1"
+                  @click="handleOrderClick"
+                >
+                  {{ detail.stock <= 0 || detail.status !== 1 ? '暂不可下单' : '立即购买' }}
+                </el-button>
+              </el-tooltip>
+              <el-tooltip
+                :content="favoriteState.favorited ? '点击取消收藏该商品' : '收藏该商品方便下次查看'"
+                placement="top"
               >
-                <el-icon><component :is="favoriteState.favorited ? 'StarFilled' : 'Star'" /></el-icon>
-                <span style="margin-left: 6px">
-                  {{ favoriteState.favorited ? '已收藏' : '收藏商品' }}
-                  <template v-if="favoriteState.count > 0">({{ favoriteState.count }})</template>
-                </span>
-              </el-button>
+                <el-button
+                  size="large"
+                  :type="favoriteState.favorited ? 'warning' : 'default'"
+                  :plain="!favoriteState.favorited"
+                  :loading="favoriting"
+                  @click="handleFavoriteClick"
+                >
+                  <el-icon><component :is="favoriteState.favorited ? 'StarFilled' : 'Star'" /></el-icon>
+                  <span style="margin-left: 6px">
+                    {{ favoriteState.favorited ? '已收藏' : '收藏商品' }}
+                    <template v-if="favoriteState.count > 0">({{ favoriteState.count }})</template>
+                  </span>
+                </el-button>
+              </el-tooltip>
+            </div>
+
+            <!-- 卖家信用名片 -->
+            <div class="seller-credit-card">
+              <div class="seller-credit-left">
+                <el-tooltip content="点击查看卖家主页" placement="top">
+                  <div class="clickable-user" @click="goUserProfile(detail.sellerId)">
+                    <el-avatar
+                      :size="40"
+                      :src="sellerSummary?.sellerAvatar ? fileUrl(sellerSummary.sellerAvatar) : ''"
+                      icon="UserFilled"
+                    />
+                  </div>
+                </el-tooltip>
+                <div class="seller-credit-meta">
+                  <div class="seller-credit-name">
+                    <span class="clickable-name" @click="goUserProfile(detail.sellerId)">
+                      {{ sellerSummary?.sellerNickname || detail.sellerNickname || '校园卖家' }}
+                    </span>
+                    <el-tag
+                      v-if="sellerSummary && sellerSummary.totalCount > 0"
+                      size="small"
+                      type="success"
+                      effect="plain"
+                    >
+                      好评率 {{ Number(sellerSummary.goodRate || 0).toFixed(1) }}%
+                    </el-tag>
+                    <el-tag v-else-if="sellerSummary" size="small" type="info" effect="plain">
+                      暂无评价
+                    </el-tag>
+                  </div>
+                  <div v-if="sellerSummary && sellerSummary.totalCount > 0" class="seller-credit-stats">
+                    <el-rate
+                      :model-value="Number(sellerSummary.avgRating || 0)"
+                      disabled
+                      show-score
+                      text-color="#ff9900"
+                      score-template="{value} 分"
+                      size="small"
+                    />
+                    <span class="review-count-text">共 {{ sellerSummary.totalCount }} 条评价</span>
+                  </div>
+                </div>
+              </div>
+              <div class="seller-credit-actions">
+                <el-tooltip content="与卖家一对一沟通商品细节" placement="top">
+                  <el-button
+                    type="primary"
+                    plain
+                    size="small"
+                    @click="handleMessageSeller"
+                  >
+                    <el-icon><ChatDotRound /></el-icon>
+                    <span style="margin-left: 4px">私信卖家</span>
+                  </el-button>
+                </el-tooltip>
+              </div>
             </div>
           </el-col>
         </el-row>
@@ -133,10 +199,16 @@
         <el-empty v-if="!commentsLoading && commentList.length === 0" description="暂无留言，快来抢沙发吧~" />
 
         <div v-for="comment in commentList" :key="comment.id" class="comment-item">
-          <el-avatar :size="36" :src="comment.userAvatar ? fileUrl(comment.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+          <el-tooltip content="点击查看 TA 的主页" placement="top">
+            <div class="clickable-user" @click="goUserProfile(comment.userId)">
+              <el-avatar :size="36" :src="comment.userAvatar ? fileUrl(comment.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+            </div>
+          </el-tooltip>
           <div class="comment-body">
             <div class="comment-meta">
-              <span class="comment-author">{{ comment.userNickname || '校园用户' }}</span>
+              <span class="comment-author clickable-name" @click="goUserProfile(comment.userId)">
+                {{ comment.userNickname || '校园用户' }}
+              </span>
               <el-tag v-if="comment.isSeller" size="small" type="warning" effect="dark">卖家</el-tag>
               <span class="comment-time">{{ comment.createTime }}</span>
             </div>
@@ -183,10 +255,16 @@
             <!-- 楼内回复列表 -->
             <div v-if="comment.replies && comment.replies.length > 0" class="reply-list">
               <div v-for="reply in comment.replies" :key="reply.id" class="reply-item">
-                <el-avatar :size="28" :src="reply.userAvatar ? fileUrl(reply.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+                <el-tooltip content="点击查看 TA 的主页" placement="top">
+                  <div class="clickable-user" @click="goUserProfile(reply.userId)">
+                    <el-avatar :size="28" :src="reply.userAvatar ? fileUrl(reply.userAvatar) : ''" icon="UserFilled" class="comment-avatar" />
+                  </div>
+                </el-tooltip>
                 <div class="comment-body">
                   <div class="comment-meta">
-                    <span class="comment-author">{{ reply.userNickname || '校园用户' }}</span>
+                    <span class="comment-author clickable-name" @click="goUserProfile(reply.userId)">
+                      {{ reply.userNickname || '校园用户' }}
+                    </span>
                     <el-tag v-if="reply.isSeller" size="small" type="warning" effect="dark">卖家</el-tag>
                     <span class="comment-time">{{ reply.createTime }}</span>
                   </div>
@@ -294,6 +372,7 @@ import { createOrder } from '@/api/order'
 import { initiateAlipayPay, submitAlipayForm } from '@/api/pay'
 import { getFavoriteStatus, toggleFavorite } from '@/api/favorite'
 import { listItemComments, createComment, deleteComment } from '@/api/comment'
+import { getSellerReviewSummary } from '@/api/review'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
@@ -325,6 +404,8 @@ const replyContent = ref('')
 const totalCommentCount = computed(() =>
   commentList.value.reduce((sum, item) => sum + 1 + (item.replies?.length || 0), 0)
 )
+
+const sellerSummary = ref(null)
 
 const orderForm = reactive({
   contactName: '',
@@ -498,6 +579,37 @@ async function handleDeleteComment(comment, isTopLevel) {
   await loadComments()
 }
 
+async function loadSellerSummary() {
+  if (!detail.value?.sellerId) return
+  try {
+    const res = await getSellerReviewSummary(detail.value.sellerId, { page: 1, size: 1 })
+    sellerSummary.value = res || null
+  } catch {
+    // 忽略卖家信用加载异常
+  }
+}
+
+function goUserProfile(targetId) {
+  if (!targetId) return
+  router.push(`/user/${targetId}`)
+}
+
+function handleMessageSeller() {
+  if (!ensureLogin() || !detail.value) return
+  if (userStore.userInfo?.id && detail.value.sellerId === userStore.userInfo.id) {
+    ElMessage.warning('不能给自己发送私信')
+    return
+  }
+  router.push({
+    path: '/messages',
+    query: {
+      tab: 'messages',
+      peerId: String(detail.value.sellerId),
+      itemId: String(detail.value.id)
+    }
+  })
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -508,6 +620,7 @@ onMounted(async () => {
   if (detail.value) {
     loadFavorite()
     loadComments()
+    loadSellerSummary()
   }
 })
 </script>
@@ -768,5 +881,141 @@ onMounted(async () => {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+}
+
+.seller-credit-card {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #ebeef5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.seller-credit-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.seller-credit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.seller-credit-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.seller-credit-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seller-credit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-count-text {
+  font-size: 12px;
+  color: #909399;
+}
+
+.seller-dialog-head {
+  display: flex;
+  gap: 20px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #606266;
+}
+
+.seller-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 120px;
+}
+
+.seller-review-item {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.seller-review-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.seller-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reviewer-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviewer-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.review-time {
+  font-size: 12px;
+  color: #909399;
+}
+
+.review-content {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #303133;
+}
+
+.review-item-title {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.seller-review-pager {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.clickable-user {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.clickable-name {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.clickable-name:hover {
+  color: #409eff;
 }
 </style>

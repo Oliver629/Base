@@ -203,3 +203,46 @@ CREATE TABLE IF NOT EXISTS biz_comment (
     PRIMARY KEY (id),
     INDEX idx_comment_item (item_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '商品留言咨询表';
+
+CREATE TABLE IF NOT EXISTS biz_review (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    order_id    BIGINT       NOT NULL COMMENT '订单 id',
+    order_no    VARCHAR(32)  NOT NULL COMMENT '订单号',
+    item_id     BIGINT       NOT NULL COMMENT '商品 id',
+    reviewer_id BIGINT       NOT NULL COMMENT '评价人（买家）id',
+    seller_id   BIGINT       NOT NULL COMMENT '被评价卖家 id',
+    rating      TINYINT      NOT NULL COMMENT '评分：1~5 星',
+    content     VARCHAR(500) NOT NULL COMMENT '评价内容',
+    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_review_order (order_id),
+    INDEX idx_review_seller (seller_id),
+    INDEX idx_review_item (item_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '交易评价表';
+
+CREATE TABLE IF NOT EXISTS biz_notification (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id     BIGINT       NOT NULL COMMENT '接收用户 id',
+    type        VARCHAR(32)  NOT NULL COMMENT '消息类型：COMMENT=留言回复 ORDER=订单动态',
+    title       VARCHAR(120) NOT NULL COMMENT '消息标题',
+    content     VARCHAR(500) NOT NULL COMMENT '消息内容',
+    biz_id      VARCHAR(64)  DEFAULT NULL COMMENT '关联业务 id（商品 id 或订单号）',
+    is_read     TINYINT      NOT NULL DEFAULT 0 COMMENT '0=未读 1=已读',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_notify_user_read (user_id, is_read, id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '站内消息通知表';
+
+CREATE TABLE IF NOT EXISTS biz_private_message (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    sender_id   BIGINT       NOT NULL COMMENT '发送方用户 id',
+    receiver_id BIGINT       NOT NULL COMMENT '接收方用户 id',
+    item_id     BIGINT       DEFAULT NULL COMMENT '关联商品 id（可选，从商品详情发起私信时记录）',
+    content     VARCHAR(500) NOT NULL COMMENT '私信内容',
+    is_read     TINYINT      NOT NULL DEFAULT 0 COMMENT '0=未读 1=已读',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_pm_pair (sender_id, receiver_id, id),
+    INDEX idx_pm_receiver_read (receiver_id, is_read)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户私信表';

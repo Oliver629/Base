@@ -19,6 +19,7 @@ import com.base.boot.mapper.OrderMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.payment.AlipayGatewayClient;
 import com.base.boot.payment.OrderRefundHelper;
+import com.base.boot.service.NotificationService;
 import com.base.boot.service.OrderService;
 import com.base.boot.vo.OrderVO;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private final AlipayProperties alipayProperties;
     private final AlipayGatewayClient alipayGatewayClient;
     private final OrderRefundHelper orderRefundHelper;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -153,6 +155,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
         String finalReason = StringUtils.hasText(reason) ? reason.trim() : "用户主动取消订单";
         doCancelAndRefund(order, finalReason);
+        Long targetUserId = isBuyer ? order.getSellerId() : order.getBuyerId();
+        if (!Objects.equals(targetUserId, currentUser.getId())) {
+            notificationService.send(targetUserId, "ORDER", "订单已取消",
+                    "订单 " + order.getOrderNo() + "（" + order.getItemTitle() + "）已被对方取消：" + finalReason,
+                    order.getOrderNo());
+        }
         return toVO(requireByOrderNo(orderNo));
     }
 
@@ -171,6 +179,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         order.setStatus(2);
         order.setDeliverTime(LocalDateTime.now());
         updateById(order);
+        notificationService.send(order.getBuyerId(), "ORDER", "卖家已确认交付",
+                "你购买的「" + order.getItemTitle() + "」（订单 " + order.getOrderNo() + "）卖家已确认交付，收到货后请及时确认收货",
+                order.getOrderNo());
         return toVO(order);
     }
 
@@ -190,6 +201,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         order.setFinishTime(LocalDateTime.now());
         updateById(order);
         itemMapper.markSoldOutIfEmpty(order.getItemId());
+        notificationService.send(order.getSellerId(), "ORDER", "买家已确认收货，交易完成",
+                "你的商品「" + order.getItemTitle() + "」（订单 " + order.getOrderNo() + "）买家已确认收货",
+                order.getOrderNo());
         return toVO(order);
     }
 

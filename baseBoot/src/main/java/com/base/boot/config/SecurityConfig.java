@@ -96,7 +96,7 @@ public class SecurityConfig {
                                 "/pay/alipay/return"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/items/my", "/items/admin", "/categories/all", "/favorites/my").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/categories", "/categories/*", "/items", "/items/*", "/favorites/item/*", "/comments/item/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/categories", "/categories/*", "/items", "/items/*", "/favorites/item/*", "/comments/item/*", "/reviews/seller/*", "/reviews/buyer/*", "/users/*/public").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

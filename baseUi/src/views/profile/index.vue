@@ -121,6 +121,12 @@ const isAdmin = computed(() => (userStore.roles || []).includes('ADMIN'))
   padding: 8px 0;
 }
 
+.menu-unread-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
 .profile-content {
   flex: 1;
   min-width: 0;

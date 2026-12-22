@@ -27,8 +27,8 @@
           <div class="item-body">
             <div class="item-title">{{ item.title }}</div>
             <div class="item-meta">
-              <el-tag size="small" type="warning">二手闲置</el-tag>
-              <span>{{ item.categoryName }}</span>
+              <el-tag size="small" type="info">{{ item.categoryName || '未分类' }}</el-tag>
+              <span v-if="item.conditionLevel">{{ item.conditionLevel }}</span>
             </div>
             <div class="item-price">
               <b>¥{{ formatPrice(item.price) }}</b>

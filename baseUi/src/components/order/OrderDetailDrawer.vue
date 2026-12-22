@@ -22,7 +22,6 @@
           <div class="item-info">
             <div class="item-title">{{ order.itemTitle }}</div>
             <div class="item-meta">
-              <el-tag size="small" type="warning">二手闲置</el-tag>
               <span>商品单价：¥{{ formatMoney(order.unitPrice) }}</span>
             </div>
           </div>
@@ -74,6 +73,21 @@
           </el-descriptions-item>
         </el-descriptions>
 
+        <div v-if="order.status === 4" class="review-section">
+          <div class="review-section-title">交易评价</div>
+          <div v-if="review" class="review-card">
+            <div class="review-top">
+              <div class="review-left">
+                <span class="reviewer-name">{{ review.reviewerNickname || order.buyerNickname || '买家' }}</span>
+                <el-rate :model-value="review.rating" disabled size="small" />
+              </div>
+              <span class="review-time">{{ review.createTime }}</span>
+            </div>
+            <div class="review-content">{{ review.content }}</div>
+          </div>
+          <div v-else class="review-empty">买家暂未发表评价</div>
+        </div>
+
         <div class="drawer-actions">
           <el-button :loading="syncing" @click="handleSync">同步支付宝状态</el-button>
           <el-button type="primary" plain @click="emit('update:modelValue', false)">关闭</el-button>
@@ -87,6 +101,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getOrderDetail } from '@/api/order'
+import { getOrderReview } from '@/api/review'
 import { syncAlipayStatus } from '@/api/pay'
 import { fileUrl } from '@/api/file'
 import {
@@ -106,6 +121,7 @@ const emit = defineEmits(['update:modelValue', 'updated'])
 const loading = ref(false)
 const syncing = ref(false)
 const order = ref(null)
+const review = ref(null)
 const nowMs = ref(Date.now())
 let timer = null
 
@@ -116,8 +132,16 @@ const countdownText = computed(() => formatExpireCountdown(order.value?.expireTi
 async function loadDetail() {
   if (!props.orderNo) return
   loading.value = true
+  review.value = null
   try {
     order.value = await getOrderDetail(props.orderNo)
+    if (order.value?.status === 4) {
+      try {
+        review.value = (await getOrderReview(props.orderNo)) || null
+      } catch {
+        review.value = null
+      }
+    }
   } finally {
     loading.value = false
   }
@@ -234,5 +258,65 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
+}
+
+.review-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.review-card {
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+}
+
+.review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.review-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviewer-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.review-time {
+  font-size: 12px;
+  color: #909399;
+}
+
+.review-content {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #303133;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.review-empty {
+  padding: 10px 14px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #909399;
 }
 </style>

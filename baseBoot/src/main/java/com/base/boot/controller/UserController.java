@@ -7,6 +7,7 @@ import com.base.boot.dto.UserQuery;
 import com.base.boot.entity.User;
 import com.base.boot.exception.BusinessException;
 import com.base.boot.service.UserService;
+import com.base.boot.vo.UserPublicVO;
 import com.base.boot.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+
+    @GetMapping("/{id}/public")
+    @Operation(summary = "查询用户公开主页信息与信用统计（游客可访问）")
+    public Result<UserPublicVO> publicProfile(@PathVariable Long id) {
+        return Result.ok(userService.getPublicProfile(id));
+    }
 
     @GetMapping
     @PreAuthorize("hasAuthority('system:user:list')")

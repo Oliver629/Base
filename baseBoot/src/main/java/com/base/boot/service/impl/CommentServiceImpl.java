@@ -11,6 +11,7 @@ import com.base.boot.mapper.CommentMapper;
 import com.base.boot.mapper.ItemMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.service.CommentService;
+import com.base.boot.service.NotificationService;
 import com.base.boot.vo.CommentVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
 
     private final ItemMapper itemMapper;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
 
     @Override
     public List<CommentVO> listByItem(Long itemId) {
@@ -88,8 +90,9 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
         }
 
         long parentId = 0L;
+        Comment parent = null;
         if (request.getParentId() != null && request.getParentId() > 0) {
-            Comment parent = getById(request.getParentId());
+            parent = getById(request.getParentId());
             if (parent == null || !Objects.equals(parent.getItemId(), request.getItemId())) {
                 throw new BusinessException(400, "回复的原留言不存在");
             }
@@ -105,6 +108,19 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
         comment.setParentId(parentId);
         comment.setContent(request.getContent().trim());
         save(comment);
+
+        String senderName = StringUtils.hasText(currentUser.getNickname()) ? currentUser.getNickname() : currentUser.getUsername();
+        if (parent != null) {
+            if (!Objects.equals(parent.getUserId(), currentUser.getId())) {
+                notificationService.send(parent.getUserId(), "COMMENT", "收到新的留言回复",
+                        senderName + " 回复了你在「" + item.getTitle() + "」下的留言",
+                        String.valueOf(item.getId()));
+            }
+        } else if (!Objects.equals(item.getSellerId(), currentUser.getId())) {
+            notificationService.send(item.getSellerId(), "COMMENT", "商品收到新留言",
+                    senderName + " 在你的商品「" + item.getTitle() + "」下发表了咨询留言",
+                    String.valueOf(item.getId()));
+        }
 
         CommentVO vo = toVO(comment, item.getSellerId(), Map.of(currentUser.getId(), currentUser));
         if (parentId == 0L) {

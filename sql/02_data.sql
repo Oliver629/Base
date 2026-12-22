@@ -150,3 +150,23 @@ INSERT IGNORE INTO biz_comment (id, item_id, user_id, parent_id, content) VALUES
     (4, 1, 2, 3, '是的，笔和保护套类纸膜全套一起出。'),
     (5, 3, 2, 0, '快门数好低！这周末方便去活动中心看下成色吗？'),
     (6, 3, 3, 5, '可以的，周六下午两点后都在，下单或私信约时间就行。');
+
+-- ----------------------------
+-- 八、演示交易评价与站内消息通知
+-- ----------------------------
+
+INSERT IGNORE INTO biz_review (id, order_id, order_no, item_id, reviewer_id, seller_id, rating, content) VALUES
+    (1, 1, 'ORD202612201000001001', 6, 2, 4, 5, '鼠标几乎全新，同学人很爽快，当面验货一切正常！');
+
+INSERT IGNORE INTO biz_notification (id, user_id, type, title, content, biz_id, is_read) VALUES
+    (1, 2, 'COMMENT', '收到新的商品留言回复', '李同学回复了你在「iPad Air 5 64G 深空灰」下的提问', '1', 0),
+    (2, 4, 'ORDER', '收到一条新的交易评价', '张同学对订单 ORD202612201000001001 给出了 5 星好评', 'ORD202612201000001001', 0);
+
+-- ----------------------------
+-- 九、演示私信数据（含已回复对话 & 对方未回复限发1条状态）
+-- ----------------------------
+
+INSERT IGNORE INTO biz_private_message (id, sender_id, receiver_id, item_id, content, is_read) VALUES
+    (1, 3, 2, 1, '同学你好，请问 iPad Air 5 最低能多少出呀？', 1),
+    (2, 2, 3, 1, '你好，2600 诚心要的话今晚图书馆门口可以直接带走。', 0),
+    (3, 4, 2, 2, '你好，408 全套教材还在吗？我想全收。', 0);

@@ -2,10 +2,12 @@
   <div class="portal-wrapper">
     <header class="portal-header">
       <div class="portal-header-inner">
-        <div class="brand" @click="goHome()">
-          <el-icon class="brand-icon"><Shop /></el-icon>
-          <span class="brand-name">校园二手闲置交易平台</span>
-        </div>
+        <el-tooltip content="返回校园闲置广场首页" placement="bottom">
+          <div class="brand" @click="goHome()">
+            <el-icon class="brand-icon"><Shop /></el-icon>
+            <span class="brand-name">校园二手闲置交易平台</span>
+          </div>
+        </el-tooltip>
 
         <nav class="portal-nav">
           <a
@@ -13,24 +15,43 @@
             :class="{ active: isMarket }"
             @click="goHome()"
           >闲置广场</a>
+          <a
+            class="nav-item"
+            :class="{ active: isMessages }"
+            @click="goMessages()"
+          >
+            <span>消息中心</span>
+            <el-badge
+              v-if="userStore.token && notificationStore.totalUnreadCount > 0"
+              :value="notificationStore.totalUnreadCount"
+              :max="99"
+              class="nav-badge"
+            />
+          </a>
         </nav>
 
         <div class="portal-actions">
           <template v-if="userStore.token">
-            <el-button
-              v-permission="['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']"
-              round
-              @click="router.push('/dashboard')"
-            >管理中心</el-button>
-            <div class="user-trigger" title="进入个人中心" @click="goProfile">
-              <el-avatar
-                :size="30"
-                :src="userStore.userInfo?.avatar ? fileUrl(userStore.userInfo.avatar) : ''"
-                icon="UserFilled"
-              />
-              <span class="nickname">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '用户' }}</span>
-            </div>
-            <el-button link type="info" @click="handleLogout">退出登录</el-button>
+            <el-tooltip content="进入平台管理后台" placement="bottom">
+              <el-button
+                v-permission="['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']"
+                round
+                @click="router.push('/dashboard')"
+              >管理中心</el-button>
+            </el-tooltip>
+            <el-tooltip content="点击进入个人空间" placement="bottom">
+              <div class="user-trigger" @click="goProfile">
+                <el-avatar
+                  :size="30"
+                  :src="userStore.userInfo?.avatar ? fileUrl(userStore.userInfo.avatar) : ''"
+                  icon="UserFilled"
+                />
+                <span class="nickname">{{ userStore.userInfo?.nickname || userStore.userInfo?.username || '用户' }}</span>
+              </div>
+            </el-tooltip>
+            <el-tooltip content="退出当前账号登录" placement="bottom">
+              <el-button link type="info" @click="handleLogout">退出登录</el-button>
+            </el-tooltip>
           </template>
 
           <template v-else>
@@ -50,36 +71,49 @@
       校园二手闲置交易平台 · 校内面交更放心
     </footer>
 
-    <button
-      v-if="showFloatingPublish"
-      type="button"
-      class="floating-publish-btn"
-      @click="goPublish"
-    >
-      <el-icon><Plus /></el-icon>
-      <span>发布闲置</span>
-    </button>
+    <el-tooltip v-if="showFloatingPublish" content="发布一条新的二手闲置商品" placement="top">
+      <button
+        type="button"
+        class="floating-publish-btn"
+        @click="goPublish"
+      >
+        <el-icon><Plus /></el-icon>
+        <span>发布闲置</span>
+      </button>
+    </el-tooltip>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { useNotificationStore } from '@/store/notification'
 import { fileUrl } from '@/api/file'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const notificationStore = useNotificationStore()
+
+let pollTimer = null
 
 const isMarket = computed(() =>
   route.path === '/' || route.path.startsWith('/market')
 )
-const isProfile = computed(() => route.path.startsWith('/profile'))
-const showFloatingPublish = computed(() => !isProfile.value && route.path !== '/order/pay-result')
+const isMessages = computed(() => route.path.startsWith('/messages'))
+const showFloatingPublish = computed(() => route.path === '/market' || route.path === '/')
 
 function goHome() {
   router.push('/market')
+}
+
+function goMessages() {
+  if (!userStore.token) {
+    router.push({ path: '/login', query: { redirect: '/messages' } })
+    return
+  }
+  router.push('/messages')
 }
 
 function goProfile() {
@@ -104,8 +138,38 @@ function goLogin() {
 
 async function handleLogout() {
   await userStore.logout()
+  notificationStore.reset()
   router.push('/market')
 }
+
+watch(
+  () => userStore.token,
+  token => {
+    if (token) {
+      notificationStore.refreshUnreadCount()
+    } else {
+      notificationStore.reset()
+    }
+  }
+)
+
+onMounted(() => {
+  if (userStore.token) {
+    notificationStore.refreshUnreadCount()
+  }
+  pollTimer = setInterval(() => {
+    if (userStore.token) {
+      notificationStore.refreshUnreadCount()
+    }
+  }, 30000)
+})
+
+onBeforeUnmount(() => {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+})
 </script>
 
 <style scoped>
@@ -162,12 +226,20 @@ async function handleLogout() {
 }
 
 .nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 15px;
   color: #606266;
   cursor: pointer;
   padding: 6px 2px;
   border-bottom: 2px solid transparent;
   transition: all 0.2s;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
 }
 
 .nav-item:hover,

@@ -101,6 +101,23 @@
                   size="small"
                   @click="handleConfirmReceive(row)"
                 >确认收货</el-button>
+                <template v-if="row.status === 4">
+                  <el-button
+                    v-if="reviewMap[row.orderNo] === null"
+                    type="warning"
+                    size="small"
+                    @click="openReviewDialog(row)"
+                  >去评价</el-button>
+                  <el-tooltip
+                    v-else-if="reviewMap[row.orderNo]"
+                    :content="reviewMap[row.orderNo].content"
+                    placement="top"
+                  >
+                    <el-tag type="success" size="small">
+                      已评价 {{ reviewMap[row.orderNo].rating }} 星
+                    </el-tag>
+                  </el-tooltip>
+                </template>
                 <el-button
                   v-if="row.status === 0 || row.status === 1"
                   type="danger"
@@ -125,6 +142,15 @@
                   size="small"
                   @click="handleCancel(row)"
                 >取消并退款</el-button>
+                <el-tooltip
+                  v-if="row.status === 4 && reviewMap[row.orderNo]"
+                  :content="reviewMap[row.orderNo].content"
+                  placement="top"
+                >
+                  <el-tag type="success" size="small">
+                    买家已评 {{ reviewMap[row.orderNo].rating }} 星
+                  </el-tag>
+                </el-tooltip>
               </template>
 
               <el-button
@@ -158,6 +184,39 @@
       :order-no="detailOrderNo"
       @updated="load"
     />
+
+    <!-- 订单评价弹窗 -->
+    <el-dialog v-model="reviewDialogVisible" title="发表交易评价" width="480px">
+      <el-form :model="reviewForm" label-width="84px">
+        <el-form-item label="订单商品">
+          <b>{{ reviewingOrder?.itemTitle || '-' }}</b>
+        </el-form-item>
+        <el-form-item label="综合评分" required>
+          <el-rate
+            v-model="reviewForm.rating"
+            :texts="['极差', '较差', '一般', '满意', '非常满意']"
+            show-text
+          />
+        </el-form-item>
+        <el-form-item label="评价内容" required>
+          <el-input
+            v-model="reviewForm.content"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            placeholder="分享一下商品成色、卖家沟通和当面交接体验吧~"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="reviewDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submittingReview" @click="submitReview">
+          提交评价
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -173,6 +232,7 @@ import {
   getSoldOrders
 } from '@/api/order'
 import { initiateAlipayPay, submitAlipayForm, syncAlipayStatus } from '@/api/pay'
+import { createReview, getOrderReview } from '@/api/review'
 import { fileUrl } from '@/api/file'
 import OrderDetailDrawer from '@/components/order/OrderDetailDrawer.vue'
 import {
@@ -203,6 +263,30 @@ const query = reactive({
 const detailVisible = ref(false)
 const detailOrderNo = ref('')
 
+const reviewMap = reactive({})
+const reviewDialogVisible = ref(false)
+const submittingReview = ref(false)
+const reviewingOrder = ref(null)
+const reviewForm = reactive({
+  orderNo: '',
+  rating: 5,
+  content: ''
+})
+
+async function loadOrderReviews(orders) {
+  const completedOrders = (orders || []).filter(item => item.status === 4)
+  await Promise.all(
+    completedOrders.map(async item => {
+      try {
+        const res = await getOrderReview(item.orderNo)
+        reviewMap[item.orderNo] = res || null
+      } catch {
+        // 忽略单条查询异常
+      }
+    })
+  )
+}
+
 async function load() {
   loading.value = true
   try {
@@ -210,6 +294,7 @@ async function load() {
     const data = await fetcher(query)
     list.value = data.records || []
     total.value = data.total || 0
+    loadOrderReviews(list.value)
   } finally {
     loading.value = false
   }
@@ -281,6 +366,38 @@ async function handleConfirmReceive(row) {
   await confirmReceiveOrder(row.orderNo)
   ElMessage.success('交易已完成')
   load()
+}
+
+function openReviewDialog(row) {
+  reviewingOrder.value = row
+  reviewForm.orderNo = row.orderNo
+  reviewForm.rating = 5
+  reviewForm.content = ''
+  reviewDialogVisible.value = true
+}
+
+async function submitReview() {
+  if (!reviewForm.rating || reviewForm.rating < 1 || reviewForm.rating > 5) {
+    ElMessage.warning('请选择 1~5 星评分')
+    return
+  }
+  if (!reviewForm.content.trim()) {
+    ElMessage.warning('请输入评价内容')
+    return
+  }
+  submittingReview.value = true
+  try {
+    const res = await createReview({
+      orderNo: reviewForm.orderNo,
+      rating: reviewForm.rating,
+      content: reviewForm.content.trim()
+    })
+    reviewMap[reviewForm.orderNo] = res
+    reviewDialogVisible.value = false
+    ElMessage.success('评价提交成功')
+  } finally {
+    submittingReview.value = false
+  }
 }
 
 onMounted(() => {

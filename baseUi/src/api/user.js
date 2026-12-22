@@ -15,3 +15,7 @@ export function updateUserStatus(id, status) {
 export function deleteUser(id) {
   return request.delete(`/users/${id}`)
 }
+
+export function getUserPublicProfile(userId) {
+  return request.get(`/users/${userId}/public`)
+}

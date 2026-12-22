@@ -68,8 +68,7 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
     public IPage<ItemVO> pageAdminItems(ItemQuery query, Page<Item> page) {
         LambdaQueryWrapper<Item> wrapper = buildQueryWrapper(query);
         if (query != null) {
-            wrapper.eq(query.getStatus() != null, Item::getStatus, query.getStatus())
-                    .eq(query.getSellerId() != null, Item::getSellerId, query.getSellerId());
+            wrapper.eq(query.getStatus() != null, Item::getStatus, query.getStatus());
         }
         return toVOPage(baseMapper.selectPage(page, wrapper));
     }
@@ -160,6 +159,7 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
                 wrapper.and(w -> w.like(Item::getTitle, kw).or().like(Item::getDescription, kw));
             }
             wrapper.eq(query.getCategoryId() != null, Item::getCategoryId, query.getCategoryId())
+                    .eq(query.getSellerId() != null, Item::getSellerId, query.getSellerId())
                     .ge(query.getMinPrice() != null, Item::getPrice, query.getMinPrice())
                     .le(query.getMaxPrice() != null, Item::getPrice, query.getMaxPrice());
 

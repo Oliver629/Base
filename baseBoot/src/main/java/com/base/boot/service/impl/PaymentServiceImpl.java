@@ -12,6 +12,7 @@ import com.base.boot.mapper.PayRecordMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.payment.AlipayGatewayClient;
 import com.base.boot.payment.OrderRefundHelper;
+import com.base.boot.service.NotificationService;
 import com.base.boot.service.OrderService;
 import com.base.boot.service.PaymentService;
 import com.base.boot.vo.OrderVO;
@@ -37,6 +38,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PayRecordMapper payRecordMapper;
     private final UserMapper userMapper;
     private final OrderService orderService;
+    private final NotificationService notificationService;
     private final AlipayGatewayClient alipayGatewayClient;
     private final OrderRefundHelper orderRefundHelper;
     private final AlipayProperties alipayProperties;
@@ -197,7 +199,11 @@ public class PaymentServiceImpl implements PaymentService {
                 .eq(Order::getStatus, 0)
                 .set(Order::getStatus, 1));
 
-        if (advanced == 0) {
+        if (advanced > 0) {
+            notificationService.send(order.getSellerId(), "ORDER", "买家已付款，请尽快交付",
+                    "你的商品「" + order.getItemTitle() + "」（订单 " + order.getOrderNo() + "）已付款，请及时联系买家交付",
+                    order.getOrderNo());
+        } else {
             compensateRefundIfCancelled(order.getId());
         }
     }

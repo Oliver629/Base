@@ -6,12 +6,17 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.base.boot.dto.UserQuery;
+import com.base.boot.entity.Item;
+import com.base.boot.entity.Review;
 import com.base.boot.entity.Role;
 import com.base.boot.entity.User;
 import com.base.boot.exception.BusinessException;
+import com.base.boot.mapper.ItemMapper;
+import com.base.boot.mapper.ReviewMapper;
 import com.base.boot.mapper.UserMapper;
 import com.base.boot.service.UserService;
 import com.base.boot.vo.UserInfoVO;
+import com.base.boot.vo.UserPublicVO;
 import com.base.boot.vo.UserVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -19,12 +24,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     private final UserMapper userMapper;
+    private final ItemMapper itemMapper;
+    private final ReviewMapper reviewMapper;
 
     @Override
     public User getByUsername(String username) {
@@ -73,6 +81,44 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setId(id);
         user.setStatus(status);
         return userMapper.updateById(user) > 0;
+    }
+
+    @Override
+    public UserPublicVO getPublicProfile(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+
+        UserPublicVO vo = new UserPublicVO();
+        vo.setId(user.getId());
+        vo.setNickname(StringUtils.hasText(user.getNickname()) ? user.getNickname() : user.getUsername());
+        vo.setAvatar(user.getAvatar());
+        vo.setCampusVerified(StringUtils.hasText(user.getEmail()) && user.getEmail().toLowerCase().endsWith("@ahu.edu.cn"));
+        vo.setCreateTime(user.getCreateTime());
+
+        vo.setOnSaleItemCount(itemMapper.selectCount(Wrappers.<Item>lambdaQuery()
+                .eq(Item::getSellerId, userId)
+                .eq(Item::getStatus, 1)));
+        vo.setSoldItemCount(itemMapper.selectCount(Wrappers.<Item>lambdaQuery()
+                .eq(Item::getSellerId, userId)
+                .eq(Item::getStatus, 3)));
+
+        List<Review> sellerReviews = reviewMapper.selectList(Wrappers.<Review>lambdaQuery()
+                .select(Review::getRating)
+                .eq(Review::getSellerId, userId));
+        long total = sellerReviews.size();
+        long goodCount = sellerReviews.stream()
+                .filter(r -> r.getRating() != null && r.getRating() >= 4)
+                .count();
+        vo.setSellerReviewCount(total);
+        vo.setSellerAvgRating(total == 0 ? 5.0 : Math.round(
+                sellerReviews.stream().mapToInt(Review::getRating).average().orElse(5.0) * 10.0) / 10.0);
+        vo.setSellerGoodRate(total == 0 ? 100.0 : Math.round((goodCount * 1000.0) / total) / 10.0);
+
+        vo.setBuyerReviewCount(reviewMapper.selectCount(Wrappers.<Review>lambdaQuery()
+                .eq(Review::getReviewerId, userId)));
+        return vo;
     }
 
     private UserVO toVO(User user) {
