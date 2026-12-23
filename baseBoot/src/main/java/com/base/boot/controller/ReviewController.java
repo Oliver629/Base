@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.base.boot.common.Result;
 import com.base.boot.dto.ReviewCreateRequest;
 import com.base.boot.service.ReviewService;
+import com.base.boot.vo.OrderReviewPairVO;
 import com.base.boot.vo.ReviewVO;
 import com.base.boot.vo.SellerReviewSummaryVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,31 +25,40 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/reviews")
 @RequiredArgsConstructor
-@Tag(name = "交易评价与卖家信用", description = "买家确认收货后评价、卖家好评率与历史评价")
+@Tag(name = "交易评价与双向信用", description = "买卖双方确认收货后双向互评、卖家/买家好评率与历史评价")
 public class ReviewController {
 
     private final ReviewService reviewService;
 
     @PostMapping
-    @Operation(summary = "提交订单评价（仅已完成订单的买家本人）")
+    @Operation(summary = "提交订单评价（已完成订单的买家或卖家本人）")
     public Result<ReviewVO> create(@AuthenticationPrincipal UserDetails userDetails,
                                    @Valid @RequestBody ReviewCreateRequest request) {
         return Result.ok(reviewService.createReview(userDetails.getUsername(), request));
     }
 
     @GetMapping("/order/{orderNo}")
-    @Operation(summary = "查询指定订单的评价（未评价时 data 为 null）")
-    public Result<ReviewVO> getByOrder(@AuthenticationPrincipal UserDetails userDetails,
-                                       @PathVariable String orderNo) {
+    @Operation(summary = "查询指定订单的双向评价（包含 buyerReview 与 sellerReview）")
+    public Result<OrderReviewPairVO> getByOrder(@AuthenticationPrincipal UserDetails userDetails,
+                                                @PathVariable String orderNo) {
         return Result.ok(reviewService.getByOrderNo(userDetails.getUsername(), orderNo));
     }
 
     @GetMapping("/seller/{sellerId}")
-    @Operation(summary = "查询卖家信用汇总与历史评价分页（游客可访问）")
+    @Operation(summary = "查询用户作为卖家收到的信用汇总与历史评价分页（游客可访问）")
     public Result<SellerReviewSummaryVO> sellerSummary(@PathVariable Long sellerId,
                                                        @RequestParam(defaultValue = "1") Integer page,
                                                        @RequestParam(defaultValue = "10") Integer size) {
         return Result.ok(reviewService.getSellerSummary(sellerId,
+                new Page<>(Math.max(page, 1), Math.max(size, 1))));
+    }
+
+    @GetMapping("/buyer-received/{buyerId}")
+    @Operation(summary = "查询用户作为买家收到的卖家评价汇总与分页（游客可访问）")
+    public Result<SellerReviewSummaryVO> buyerReceivedSummary(@PathVariable Long buyerId,
+                                                              @RequestParam(defaultValue = "1") Integer page,
+                                                              @RequestParam(defaultValue = "10") Integer size) {
+        return Result.ok(reviewService.getBuyerReceivedSummary(buyerId,
                 new Page<>(Math.max(page, 1), Math.max(size, 1))));
     }
 

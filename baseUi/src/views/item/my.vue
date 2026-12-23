@@ -39,10 +39,21 @@
         <el-table-column prop="updateTime" label="更新时间" width="180" />
         <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button
+              v-if="row.status !== 2 && row.status !== 3"
+              link
+              type="primary"
+              @click="openEdit(row)"
+            >编辑</el-button>
             <el-button v-if="row.status === 0" link type="success" @click="changeStatus(row, 1)">上架</el-button>
             <el-button v-if="row.status === 1" link type="warning" @click="changeStatus(row, 0)">下架</el-button>
-            <el-button link type="danger" @click="remove(row)">删除</el-button>
+            <el-tooltip
+              :disabled="row.status !== 2"
+              content="交易中的商品不可删除"
+              placement="top"
+            >
+              <el-button link type="danger" :disabled="row.status === 2" @click="remove(row)">删除</el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>

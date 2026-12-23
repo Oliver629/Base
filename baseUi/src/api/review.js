@@ -16,3 +16,7 @@ export function getBuyerReviews(buyerId, params) {
   return request.get(`/reviews/buyer/${buyerId}`, { params })
 }
 
+export function getBuyerReceivedReviews(buyerId, params) {
+  return request.get(`/reviews/buyer-received/${buyerId}`, { params })
+}
+

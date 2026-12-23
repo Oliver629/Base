@@ -26,7 +26,8 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, componen
     (6, 0, '分类管理', 'C', '/category', 'category/index', 'Grid', 'system:category:list', 6, 1),
     (7, 0, '我的订单', 'C', '/order/my', 'order/my', 'Tickets', '', 7, 1),
     (8, 0, '订单管理', 'C', '/order/manage', 'order/manage', 'List', 'biz:order:manage', 8, 1),
-    (9, 0, '商品管理', 'C', '/item/manage', 'item/manage', 'GoodsFilled', 'biz:item:manage', 9, 1);
+    (9, 0, '商品管理', 'C', '/item/manage', 'item/manage', 'GoodsFilled', 'biz:item:manage', 9, 1),
+    (10, 0, '求购管理', 'C', '/wanted/manage', 'wanted/manage', 'ChatDotSquare', 'biz:wanted:manage', 10, 1);
 
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, component, icon, permission, sort, visible) VALUES
     (10, 2, '用户新增', 'F', '', '', '', 'system:user:add', 1, 0),
@@ -41,7 +42,7 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, componen
     (40, 4, '商品管理(管理员)', 'F', '', '', '', 'biz:item:manage', 1, 0);
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
-    (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9),
+    (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8), (1, 9), (1, 10),
     (1, 10), (1, 11), (1, 12), (1, 20), (1, 21), (1, 22), (1, 30), (1, 31), (1, 32), (1, 40),
     (2, 1), (2, 3), (2, 4), (2, 5), (2, 7);
 
@@ -155,8 +156,9 @@ INSERT IGNORE INTO biz_comment (id, item_id, user_id, parent_id, content) VALUES
 -- 八、演示交易评价与站内消息通知
 -- ----------------------------
 
-INSERT IGNORE INTO biz_review (id, order_id, order_no, item_id, reviewer_id, seller_id, rating, content) VALUES
-    (1, 1, 'ORD202612201000001001', 6, 2, 4, 5, '鼠标几乎全新，同学人很爽快，当面验货一切正常！');
+INSERT IGNORE INTO biz_review (id, order_id, order_no, item_id, reviewer_id, target_user_id, reviewer_role, rating, content) VALUES
+    (1, 1, 'ORD202612201000001001', 6, 2, 4, 1, 5, '鼠标几乎全新，同学人很爽快，当面验货一切正常！'),
+    (2, 1, 'ORD202612201000001001', 6, 4, 2, 2, 5, '买家按时在约定地点取货，确认收货也很痛快，推荐交易！');
 
 INSERT IGNORE INTO biz_notification (id, user_id, type, title, content, biz_id, is_read) VALUES
     (1, 2, 'COMMENT', '收到新的商品留言回复', '李同学回复了你在「iPad Air 5 64G 深空灰」下的提问', '1', 0),
@@ -170,3 +172,25 @@ INSERT IGNORE INTO biz_private_message (id, sender_id, receiver_id, item_id, con
     (1, 3, 2, 1, '同学你好，请问 iPad Air 5 最低能多少出呀？', 1),
     (2, 2, 3, 1, '你好，2600 诚心要的话今晚图书馆门口可以直接带走。', 0),
     (3, 4, 2, 2, '你好，408 全套教材还在吗？我想全收。', 0);
+
+-- ----------------------------
+-- 十、演示求购广场与卖家报价响应数据
+-- ----------------------------
+
+INSERT IGNORE INTO biz_wanted (id, buyer_id, category_id, title, description, expected_price, location, status, view_count) VALUES
+    (1, 3, 2,
+     '求购高数（同济第七版）上下册+习题全解',
+     '大一新生求购，希望书页整洁无大面积涂画，带习题全解更好，校内当面拿。',
+     35.00, '笃行楼或三食堂门口', 1, 34),
+    (2, 4, 1,
+     '求购一台成色较好的蓝牙降噪耳机（索尼/Bose/AirPods均可）',
+     '图书馆自习用，要求续航正常、无明显划痕，带充电盒，心理预期 750 元左右。',
+     750.00, '东区图书馆一楼', 1, 52),
+    (3, 2, 4,
+     '求购羽毛球拍一对（适合新手双打）',
+     '和室友周末体育馆打球用，预算 150 元左右，带球包更好。',
+     150.00, '西区体育馆', 1, 19);
+
+INSERT IGNORE INTO biz_wanted_offer (id, wanted_id, seller_id, item_id, offer_price, message) VALUES
+    (1, 1, 2, NULL, 38.00, '我手里有一套九成新同济七版上下册，几乎没写过字，38 元可出，明天中午三食堂门口拿。'),
+    (2, 2, 2, 1, 880.00, '我这也有一套学习自用电子设备，虽然不是耳机但成色超新，欢迎顺便看下我的主页商品。');

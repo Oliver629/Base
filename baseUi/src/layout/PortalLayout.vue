@@ -17,6 +17,11 @@
           >闲置广场</a>
           <a
             class="nav-item"
+            :class="{ active: isWanted }"
+            @click="goWanted()"
+          >求购广场</a>
+          <a
+            class="nav-item"
             :class="{ active: isMessages }"
             @click="goMessages()"
           >
@@ -34,7 +39,7 @@
           <template v-if="userStore.token">
             <el-tooltip content="进入平台管理后台" placement="bottom">
               <el-button
-                v-permission="['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']"
+                v-permission="['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage', 'biz:wanted:manage']"
                 round
                 @click="router.push('/dashboard')"
               >管理中心</el-button>
@@ -101,11 +106,16 @@ let pollTimer = null
 const isMarket = computed(() =>
   route.path === '/' || route.path.startsWith('/market')
 )
+const isWanted = computed(() => route.path.startsWith('/wanted'))
 const isMessages = computed(() => route.path.startsWith('/messages'))
 const showFloatingPublish = computed(() => route.path === '/market' || route.path === '/')
 
 function goHome() {
   router.push('/market')
+}
+
+function goWanted() {
+  router.push('/wanted')
 }
 
 function goMessages() {

@@ -120,6 +120,9 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
         if (Objects.equals(item.getStatus(), 2)) {
             throw new BusinessException(400, "商品正在交易中，暂不支持编辑");
         }
+        if (Objects.equals(item.getStatus(), 3)) {
+            throw new BusinessException(400, "商品已售出，不支持修改信息或价格");
+        }
         validateCategory(request.getCategoryId());
         applySaveRequest(item, request);
         return updateById(item);
@@ -135,6 +138,9 @@ public class ItemServiceImpl extends ServiceImpl<ItemMapper, Item> implements It
         Item item = requireItemAndOwnerOrAdmin(id, currentUser);
         if (Objects.equals(item.getStatus(), 2)) {
             throw new BusinessException(400, "商品正在交易中，暂不支持上下架");
+        }
+        if (Objects.equals(item.getStatus(), 3)) {
+            throw new BusinessException(400, "商品已售出，不支持上下架");
         }
         item.setStatus(status);
         return updateById(item);

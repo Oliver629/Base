@@ -19,8 +19,12 @@ public class UserPublicVO {
 
     private Long onSaleItemCount;
     private Long soldItemCount;
+    private Long wantedCount;
     private Long sellerReviewCount;
     private Double sellerGoodRate;
     private Double sellerAvgRating;
+    private Long buyerReceivedReviewCount;
+    private Double buyerGoodRate;
+    private Double buyerAvgRating;
     private Long buyerReviewCount;
 }

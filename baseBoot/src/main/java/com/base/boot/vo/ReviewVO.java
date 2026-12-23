@@ -18,7 +18,12 @@ public class ReviewVO {
     private String reviewerNickname;
     private String reviewerAvatar;
 
-    private Long sellerId;
+    private Long targetUserId;
+    private String targetUserNickname;
+    private String targetUserAvatar;
+
+    /** 评价方角色：1=买家评卖家 2=卖家评买家 */
+    private Integer reviewerRole;
     private Integer rating;
     private String content;
     private LocalDateTime createTime;

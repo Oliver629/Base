@@ -10,10 +10,12 @@ import com.base.boot.entity.Item;
 import com.base.boot.entity.Review;
 import com.base.boot.entity.Role;
 import com.base.boot.entity.User;
+import com.base.boot.entity.Wanted;
 import com.base.boot.exception.BusinessException;
 import com.base.boot.mapper.ItemMapper;
 import com.base.boot.mapper.ReviewMapper;
 import com.base.boot.mapper.UserMapper;
+import com.base.boot.mapper.WantedMapper;
 import com.base.boot.service.UserService;
 import com.base.boot.vo.UserInfoVO;
 import com.base.boot.vo.UserPublicVO;
@@ -33,6 +35,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private final UserMapper userMapper;
     private final ItemMapper itemMapper;
     private final ReviewMapper reviewMapper;
+    private final WantedMapper wantedMapper;
 
     @Override
     public User getByUsername(String username) {
@@ -103,21 +106,39 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         vo.setSoldItemCount(itemMapper.selectCount(Wrappers.<Item>lambdaQuery()
                 .eq(Item::getSellerId, userId)
                 .eq(Item::getStatus, 3)));
+        vo.setWantedCount(wantedMapper.selectCount(Wrappers.<Wanted>lambdaQuery()
+                .eq(Wanted::getBuyerId, userId)
+                .eq(Wanted::getStatus, 1)));
 
         List<Review> sellerReviews = reviewMapper.selectList(Wrappers.<Review>lambdaQuery()
                 .select(Review::getRating)
-                .eq(Review::getSellerId, userId));
-        long total = sellerReviews.size();
-        long goodCount = sellerReviews.stream()
+                .eq(Review::getTargetUserId, userId)
+                .eq(Review::getReviewerRole, 1));
+        long sellerTotal = sellerReviews.size();
+        long sellerGoodCount = sellerReviews.stream()
                 .filter(r -> r.getRating() != null && r.getRating() >= 4)
                 .count();
-        vo.setSellerReviewCount(total);
-        vo.setSellerAvgRating(total == 0 ? 5.0 : Math.round(
+        vo.setSellerReviewCount(sellerTotal);
+        vo.setSellerAvgRating(sellerTotal == 0 ? 5.0 : Math.round(
                 sellerReviews.stream().mapToInt(Review::getRating).average().orElse(5.0) * 10.0) / 10.0);
-        vo.setSellerGoodRate(total == 0 ? 100.0 : Math.round((goodCount * 1000.0) / total) / 10.0);
+        vo.setSellerGoodRate(sellerTotal == 0 ? 100.0 : Math.round((sellerGoodCount * 1000.0) / sellerTotal) / 10.0);
+
+        List<Review> buyerReceivedReviews = reviewMapper.selectList(Wrappers.<Review>lambdaQuery()
+                .select(Review::getRating)
+                .eq(Review::getTargetUserId, userId)
+                .eq(Review::getReviewerRole, 2));
+        long buyerReceivedTotal = buyerReceivedReviews.size();
+        long buyerGoodCount = buyerReceivedReviews.stream()
+                .filter(r -> r.getRating() != null && r.getRating() >= 4)
+                .count();
+        vo.setBuyerReceivedReviewCount(buyerReceivedTotal);
+        vo.setBuyerAvgRating(buyerReceivedTotal == 0 ? 5.0 : Math.round(
+                buyerReceivedReviews.stream().mapToInt(Review::getRating).average().orElse(5.0) * 10.0) / 10.0);
+        vo.setBuyerGoodRate(buyerReceivedTotal == 0 ? 100.0 : Math.round((buyerGoodCount * 1000.0) / buyerReceivedTotal) / 10.0);
 
         vo.setBuyerReviewCount(reviewMapper.selectCount(Wrappers.<Review>lambdaQuery()
-                .eq(Review::getReviewerId, userId)));
+                .eq(Review::getReviewerId, userId)
+                .eq(Review::getReviewerRole, 1)));
         return vo;
     }
 

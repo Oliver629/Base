@@ -127,7 +127,13 @@
             >
               恢复上架
             </el-button>
-            <el-button link type="danger" @click="removeItem(row)">删除</el-button>
+            <el-tooltip
+              :disabled="row.status !== 2"
+              content="交易中的商品不可删除"
+              placement="top"
+            >
+              <el-button link type="danger" :disabled="row.status === 2" @click="removeItem(row)">删除</el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>

@@ -101,20 +101,29 @@
                   size="small"
                   @click="handleConfirmReceive(row)"
                 >确认收货</el-button>
-                <template v-if="row.status === 4">
+                <template v-if="row.status === 4 && reviewMap[row.orderNo]">
                   <el-button
-                    v-if="reviewMap[row.orderNo] === null"
+                    v-if="!reviewMap[row.orderNo].buyerReview"
                     type="warning"
                     size="small"
-                    @click="openReviewDialog(row)"
-                  >去评价</el-button>
+                    @click="openReviewDialog(row, 'buyer')"
+                  >评价卖家</el-button>
                   <el-tooltip
-                    v-else-if="reviewMap[row.orderNo]"
-                    :content="reviewMap[row.orderNo].content"
+                    v-else
+                    :content="reviewMap[row.orderNo].buyerReview.content"
                     placement="top"
                   >
                     <el-tag type="success" size="small">
-                      已评价 {{ reviewMap[row.orderNo].rating }} 星
+                      我已评 {{ reviewMap[row.orderNo].buyerReview.rating }} 星
+                    </el-tag>
+                  </el-tooltip>
+                  <el-tooltip
+                    v-if="reviewMap[row.orderNo].sellerReview"
+                    :content="reviewMap[row.orderNo].sellerReview.content"
+                    placement="top"
+                  >
+                    <el-tag type="info" size="small">
+                      卖家评我 {{ reviewMap[row.orderNo].sellerReview.rating }} 星
                     </el-tag>
                   </el-tooltip>
                 </template>
@@ -142,15 +151,32 @@
                   size="small"
                   @click="handleCancel(row)"
                 >取消并退款</el-button>
-                <el-tooltip
-                  v-if="row.status === 4 && reviewMap[row.orderNo]"
-                  :content="reviewMap[row.orderNo].content"
-                  placement="top"
-                >
-                  <el-tag type="success" size="small">
-                    买家已评 {{ reviewMap[row.orderNo].rating }} 星
-                  </el-tag>
-                </el-tooltip>
+                <template v-if="row.status === 4 && reviewMap[row.orderNo]">
+                  <el-button
+                    v-if="!reviewMap[row.orderNo].sellerReview"
+                    type="warning"
+                    size="small"
+                    @click="openReviewDialog(row, 'seller')"
+                  >评价买家</el-button>
+                  <el-tooltip
+                    v-else
+                    :content="reviewMap[row.orderNo].sellerReview.content"
+                    placement="top"
+                  >
+                    <el-tag type="success" size="small">
+                      我已评 {{ reviewMap[row.orderNo].sellerReview.rating }} 星
+                    </el-tag>
+                  </el-tooltip>
+                  <el-tooltip
+                    v-if="reviewMap[row.orderNo].buyerReview"
+                    :content="reviewMap[row.orderNo].buyerReview.content"
+                    placement="top"
+                  >
+                    <el-tag type="info" size="small">
+                      买家已评 {{ reviewMap[row.orderNo].buyerReview.rating }} 星
+                    </el-tag>
+                  </el-tooltip>
+                </template>
               </template>
 
               <el-button
@@ -186,7 +212,11 @@
     />
 
     <!-- 订单评价弹窗 -->
-    <el-dialog v-model="reviewDialogVisible" title="发表交易评价" width="480px">
+    <el-dialog
+      v-model="reviewDialogVisible"
+      :title="reviewRole === 'seller' ? '评价买家' : '评价卖家'"
+      width="480px"
+    >
       <el-form :model="reviewForm" label-width="84px">
         <el-form-item label="订单商品">
           <b>{{ reviewingOrder?.itemTitle || '-' }}</b>
@@ -205,7 +235,7 @@
             :rows="4"
             maxlength="500"
             show-word-limit
-            placeholder="分享一下商品成色、卖家沟通和当面交接体验吧~"
+            :placeholder="reviewRole === 'seller' ? '评价买家的付款速度、沟通与验货配合度~' : '分享一下商品成色、卖家沟通和当面交接体验吧~'"
           />
         </el-form-item>
       </el-form>
@@ -267,6 +297,7 @@ const reviewMap = reactive({})
 const reviewDialogVisible = ref(false)
 const submittingReview = ref(false)
 const reviewingOrder = ref(null)
+const reviewRole = ref('buyer')
 const reviewForm = reactive({
   orderNo: '',
   rating: 5,
@@ -279,7 +310,7 @@ async function loadOrderReviews(orders) {
     completedOrders.map(async item => {
       try {
         const res = await getOrderReview(item.orderNo)
-        reviewMap[item.orderNo] = res || null
+        reviewMap[item.orderNo] = res || { orderNo: item.orderNo, buyerReview: null, sellerReview: null }
       } catch {
         // 忽略单条查询异常
       }
@@ -368,8 +399,9 @@ async function handleConfirmReceive(row) {
   load()
 }
 
-function openReviewDialog(row) {
+function openReviewDialog(row, role) {
   reviewingOrder.value = row
+  reviewRole.value = role
   reviewForm.orderNo = row.orderNo
   reviewForm.rating = 5
   reviewForm.content = ''
@@ -392,7 +424,17 @@ async function submitReview() {
       rating: reviewForm.rating,
       content: reviewForm.content.trim()
     })
-    reviewMap[reviewForm.orderNo] = res
+    const pair = reviewMap[reviewForm.orderNo] || {
+      orderNo: reviewForm.orderNo,
+      buyerReview: null,
+      sellerReview: null
+    }
+    if (reviewRole.value === 'seller') {
+      pair.sellerReview = res
+    } else {
+      pair.buyerReview = res
+    }
+    reviewMap[reviewForm.orderNo] = { ...pair }
     reviewDialogVisible.value = false
     ElMessage.success('评价提交成功')
   } finally {

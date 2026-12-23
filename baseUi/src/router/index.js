@@ -32,6 +32,22 @@ export const constantRoutes = [
         meta: { title: '商品详情', public: true }
       },
       {
+        path: 'wanted',
+        name: 'WantedPlaza',
+        component: () => import('@/views/wanted/index.vue'),
+        meta: { title: '求购广场', public: true }
+      },
+      {
+        path: 'wanted/my',
+        redirect: to => ({ path: '/profile/wanted', query: to.query })
+      },
+      {
+        path: 'wanted/:id',
+        name: 'WantedDetail',
+        component: () => import('@/views/wanted/detail.vue'),
+        meta: { title: '求购详情', public: true }
+      },
+      {
         path: 'user/:id',
         name: 'UserPublicProfile',
         component: () => import('@/views/user/public.vue'),
@@ -55,6 +71,12 @@ export const constantRoutes = [
             name: 'ProfileItems',
             component: () => import('@/views/item/my.vue'),
             meta: { title: '我的发布', portalAuth: true }
+          },
+          {
+            path: 'wanted',
+            name: 'ProfileWanted',
+            component: () => import('@/views/wanted/my.vue'),
+            meta: { title: '我的求购', portalAuth: true }
           },
           {
             path: 'favorites',
@@ -172,7 +194,7 @@ router.beforeEach((to, from, next) => {
     return
   }
   // 访问后台管理路由时，校验是否拥有后台管理权限码（普通用户拦截回前台）
-  const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']
+  const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage', 'biz:wanted:manage']
   if (!to.meta?.portalAuth && !ADMIN_PERMS.some(code => userStore.hasPermission(code))) {
     next('/market')
     return

@@ -205,21 +205,23 @@ CREATE TABLE IF NOT EXISTS biz_comment (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '商品留言咨询表';
 
 CREATE TABLE IF NOT EXISTS biz_review (
-    id          BIGINT       NOT NULL AUTO_INCREMENT,
-    order_id    BIGINT       NOT NULL COMMENT '订单 id',
-    order_no    VARCHAR(32)  NOT NULL COMMENT '订单号',
-    item_id     BIGINT       NOT NULL COMMENT '商品 id',
-    reviewer_id BIGINT       NOT NULL COMMENT '评价人（买家）id',
-    seller_id   BIGINT       NOT NULL COMMENT '被评价卖家 id',
-    rating      TINYINT      NOT NULL COMMENT '评分：1~5 星',
-    content     VARCHAR(500) NOT NULL COMMENT '评价内容',
-    deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
-    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id             BIGINT       NOT NULL AUTO_INCREMENT,
+    order_id       BIGINT       NOT NULL COMMENT '订单 id',
+    order_no       VARCHAR(32)  NOT NULL COMMENT '订单号',
+    item_id        BIGINT       NOT NULL COMMENT '商品 id',
+    reviewer_id    BIGINT       NOT NULL COMMENT '评价人 id',
+    target_user_id BIGINT       NOT NULL COMMENT '被评价人 id',
+    reviewer_role  TINYINT      NOT NULL DEFAULT 1 COMMENT '评价方角色：1=买家评卖家 2=卖家评买家',
+    rating         TINYINT      NOT NULL COMMENT '评分：1~5 星',
+    content        VARCHAR(500) NOT NULL COMMENT '评价内容',
+    deleted        TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    create_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_review_order (order_id),
-    INDEX idx_review_seller (seller_id),
+    UNIQUE KEY uk_review_order_role (order_id, reviewer_role),
+    INDEX idx_review_target (target_user_id, reviewer_role),
+    INDEX idx_review_reviewer (reviewer_id, reviewer_role),
     INDEX idx_review_item (item_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '交易评价表';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '交易评价表（支持买卖双方互评）';
 
 CREATE TABLE IF NOT EXISTS biz_notification (
     id          BIGINT       NOT NULL AUTO_INCREMENT,
@@ -246,3 +248,37 @@ CREATE TABLE IF NOT EXISTS biz_private_message (
     INDEX idx_pm_pair (sender_id, receiver_id, id),
     INDEX idx_pm_receiver_read (receiver_id, is_read)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户私信表';
+
+CREATE TABLE IF NOT EXISTS biz_wanted (
+    id              BIGINT         NOT NULL AUTO_INCREMENT,
+    buyer_id        BIGINT         NOT NULL COMMENT '求购发布人 id（逻辑外键 sys_user.id）',
+    category_id     BIGINT         NOT NULL COMMENT '分类 id（逻辑外键 biz_category.id）',
+    title           VARCHAR(120)   NOT NULL COMMENT '求购标题',
+    description     TEXT           COMMENT '详细需求描述（型号、成色要求等）',
+    reference_image VARCHAR(255)   DEFAULT NULL COMMENT '参考图 URL（可选）',
+    expected_price  DECIMAL(10, 2) DEFAULT NULL COMMENT '心理预期价（可选，为空表示价格私聊）',
+    location        VARCHAR(128)   DEFAULT NULL COMMENT '期望交接地点',
+    status          TINYINT        NOT NULL DEFAULT 1 COMMENT '0=已关闭 1=求购中 2=已求到',
+    view_count      INT            NOT NULL DEFAULT 0 COMMENT '浏览量',
+    deleted         TINYINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    create_time     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time     DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_wanted_buyer (buyer_id),
+    INDEX idx_wanted_category (category_id),
+    INDEX idx_wanted_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '求购需求表';
+
+CREATE TABLE IF NOT EXISTS biz_wanted_offer (
+    id          BIGINT         NOT NULL AUTO_INCREMENT,
+    wanted_id   BIGINT         NOT NULL COMMENT '求购帖 id（逻辑外键 biz_wanted.id）',
+    seller_id   BIGINT         NOT NULL COMMENT '响应卖家 id（逻辑外键 sys_user.id）',
+    item_id     BIGINT         DEFAULT NULL COMMENT '可选：关联卖家已上架的商品 id（biz_item.id）',
+    offer_price DECIMAL(10, 2) NOT NULL COMMENT '卖家报价',
+    message     VARCHAR(500)   NOT NULL COMMENT '报价说明（成色、面交时间等）',
+    deleted     TINYINT        NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    create_time DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_offer_wanted (wanted_id),
+    INDEX idx_offer_seller (seller_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '求购响应报价表';

@@ -13,6 +13,18 @@
         <el-tag size="small" :type="isAdmin ? 'danger' : 'info'" class="role-tag">
           {{ isAdmin ? '管理员' : '普通用户' }}
         </el-tag>
+        <el-tooltip content="以他人视角预览你的公开主页" placement="bottom">
+          <el-button
+            v-if="userStore.userInfo?.id"
+            type="primary"
+            plain
+            size="small"
+            class="preview-public-btn"
+            @click="router.push(`/user/${userStore.userInfo.id}`)"
+          >
+            查看我的公开主页
+          </el-button>
+        </el-tooltip>
       </div>
 
       <el-menu
@@ -27,6 +39,10 @@
         <el-menu-item index="/profile/items">
           <el-icon><Box /></el-icon>
           <span>我的发布</span>
+        </el-menu-item>
+        <el-menu-item index="/profile/wanted">
+          <el-icon><Search /></el-icon>
+          <span>我的求购</span>
         </el-menu-item>
         <el-menu-item index="/profile/favorites">
           <el-icon><Star /></el-icon>
@@ -54,14 +70,15 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { fileUrl } from '@/api/file'
 
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 
-const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage']
+const ADMIN_PERMS = ['system:user:list', 'system:category:list', 'biz:item:manage', 'biz:order:manage', 'biz:wanted:manage']
 const hasAdminAccess = computed(() =>
   ADMIN_PERMS.some(code => userStore.hasPermission(code))
 )
@@ -114,6 +131,10 @@ const isAdmin = computed(() => (userStore.roles || []).includes('ADMIN'))
 
 .role-tag {
   margin-top: 8px;
+}
+
+.preview-public-btn {
+  margin-top: 10px;
 }
 
 .profile-menu {

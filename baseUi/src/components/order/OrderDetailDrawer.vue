@@ -74,18 +74,37 @@
         </el-descriptions>
 
         <div v-if="order.status === 4" class="review-section">
-          <div class="review-section-title">交易评价</div>
-          <div v-if="review" class="review-card">
-            <div class="review-top">
-              <div class="review-left">
-                <span class="reviewer-name">{{ review.reviewerNickname || order.buyerNickname || '买家' }}</span>
-                <el-rate :model-value="review.rating" disabled size="small" />
+          <div class="review-section-title">双向交易评价</div>
+
+          <div class="review-card">
+            <div class="review-role-label">{{ buyerReviewTitle }}</div>
+            <template v-if="reviewPair?.buyerReview">
+              <div class="review-top">
+                <div class="review-left">
+                  <span class="reviewer-name">{{ reviewPair.buyerReview.reviewerNickname || order.buyerNickname || '买家' }}</span>
+                  <el-rate :model-value="reviewPair.buyerReview.rating" disabled size="small" />
+                </div>
+                <span class="review-time">{{ reviewPair.buyerReview.createTime }}</span>
               </div>
-              <span class="review-time">{{ review.createTime }}</span>
-            </div>
-            <div class="review-content">{{ review.content }}</div>
+              <div class="review-content">{{ reviewPair.buyerReview.content }}</div>
+            </template>
+            <div v-else class="review-empty-inline">{{ isBuyer ? '我暂未评价' : '买家暂未评价' }}</div>
           </div>
-          <div v-else class="review-empty">买家暂未发表评价</div>
+
+          <div class="review-card">
+            <div class="review-role-label">{{ sellerReviewTitle }}</div>
+            <template v-if="reviewPair?.sellerReview">
+              <div class="review-top">
+                <div class="review-left">
+                  <span class="reviewer-name">{{ reviewPair.sellerReview.reviewerNickname || order.sellerNickname || '卖家' }}</span>
+                  <el-rate :model-value="reviewPair.sellerReview.rating" disabled size="small" />
+                </div>
+                <span class="review-time">{{ reviewPair.sellerReview.createTime }}</span>
+              </div>
+              <div class="review-content">{{ reviewPair.sellerReview.content }}</div>
+            </template>
+            <div v-else class="review-empty-inline">{{ isSeller ? '我暂未评价' : '卖家暂未评价' }}</div>
+          </div>
         </div>
 
         <div class="drawer-actions">
@@ -104,6 +123,7 @@ import { getOrderDetail } from '@/api/order'
 import { getOrderReview } from '@/api/review'
 import { syncAlipayStatus } from '@/api/pay'
 import { fileUrl } from '@/api/file'
+import { useUserStore } from '@/store/user'
 import {
   formatExpireCountdown,
   formatMoney,
@@ -117,13 +137,31 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'updated'])
+const userStore = useUserStore()
 
 const loading = ref(false)
 const syncing = ref(false)
 const order = ref(null)
-const review = ref(null)
+const reviewPair = ref(null)
 const nowMs = ref(Date.now())
 let timer = null
+
+const isBuyer = computed(
+  () => !!userStore.userInfo?.id && order.value?.buyerId === userStore.userInfo.id
+)
+const isSeller = computed(
+  () => !!userStore.userInfo?.id && order.value?.sellerId === userStore.userInfo.id
+)
+const buyerReviewTitle = computed(() => {
+  if (isBuyer.value) return '我评价卖家'
+  if (isSeller.value) return '买家评价我'
+  return '买家评价卖家'
+})
+const sellerReviewTitle = computed(() => {
+  if (isBuyer.value) return '卖家评价我'
+  if (isSeller.value) return '我评价买家'
+  return '卖家评价买家'
+})
 
 const statusInfo = computed(() => getOrderStatusInfo(order.value?.status))
 const payInfo = computed(() => getPayStatusInfo(order.value?.payStatus))
@@ -132,14 +170,14 @@ const countdownText = computed(() => formatExpireCountdown(order.value?.expireTi
 async function loadDetail() {
   if (!props.orderNo) return
   loading.value = true
-  review.value = null
+  reviewPair.value = null
   try {
     order.value = await getOrderDetail(props.orderNo)
     if (order.value?.status === 4) {
       try {
-        review.value = (await getOrderReview(props.orderNo)) || null
+        reviewPair.value = (await getOrderReview(props.orderNo)) || null
       } catch {
-        review.value = null
+        reviewPair.value = null
       }
     }
   } finally {
@@ -312,10 +350,14 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
-.review-empty {
-  padding: 10px 14px;
-  background: #f5f7fa;
-  border-radius: 8px;
+.review-role-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #409eff;
+  margin-bottom: 6px;
+}
+
+.review-empty-inline {
   font-size: 13px;
   color: #909399;
 }

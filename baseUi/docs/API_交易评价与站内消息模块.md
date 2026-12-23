@@ -4,12 +4,14 @@
 
 ---
 
-## 一、交易评价与卖家信用接口（`/reviews`）
+## 一、交易评价与双向信用接口（`/reviews`）
 
-### 1. 提交订单评价（需登录，仅已完成订单的买家本人）
+> 支持**买卖双方双向互评**：订单确认收货完成（`status === 4`）后，买家可评价卖家（`reviewerRole=1`），卖家也可评价买家（`reviewerRole=2`），双方各自最多评价一次。
+
+### 1. 提交订单评价（需登录，已完成订单的买家或卖家本人）
 - **URL**：`POST /reviews`
 - **鉴权**：需要登录
-- **前提条件**：订单 `status === 4`（已确认收货完成），且该订单尚未评价过。
+- **前提条件**：订单 `status === 4`（已确认收货完成），且当前登录方尚未对该订单评价过（后端会自动识别当前用户是买家还是卖家）。
 - **请求体（JSON）**：
   ```json
   {
@@ -21,15 +23,22 @@
   - 必填：`orderNo`、`rating`（整数 `1~5`）、`content`（最多 500 字符）
 - **响应**：`Result<ReviewVO>`
 
-### 2. 查询某笔订单的评价（需登录）
+### 2. 查询某笔订单的双向评价（需登录）
 - **URL**：`GET /reviews/order/{orderNo}`
 - **鉴权**：需要登录（买家、卖家或管理员）
-- **说明**：用于「我的订单」页面判断是否已评价。若尚未评价，返回 `{ code: 200, data: null }`；已评价则返回 `ReviewVO`。
+- **说明**：用于「我的订单」「我卖出的订单」页面判断是否已互评及查看双方评价。返回 `OrderReviewPairVO`：
+  ```json
+  {
+    "orderNo": "ORD202612201000001001",
+    "buyerReview": { "...买家评卖家 ReviewVO，未评为 null..." },
+    "sellerReview": { "...卖家评买家 ReviewVO，未评为 null..." }
+  }
+  ```
 
-### 3. 查询卖家信用汇总与历史评价（游客可访问）
+### 3. 查询用户作为卖家收到的信用汇总与历史评价（游客可访问）
 - **URL**：`GET /reviews/seller/{sellerId}?page=1&size=10`
 - **鉴权**：不需要登录
-- **用途**：在**商品详情页（卖家信息卡片）**展示卖家平均星级、好评率与历史评价列表。
+- **用途**：在**商品详情页（卖家信息卡片）**与**TA 的公开主页**展示卖家平均星级、好评率与历史评价列表（`reviewerRole = 1`）。
 - **响应示例（`SellerReviewSummaryVO`）**：
   ```json
   {
@@ -54,7 +63,10 @@
             "reviewerId": 2,
             "reviewerNickname": "张同学",
             "reviewerAvatar": null,
-            "sellerId": 4,
+            "targetUserId": 4,
+            "targetUserNickname": "王同学",
+            "targetUserAvatar": null,
+            "reviewerRole": 1,
             "rating": 5,
             "content": "鼠标几乎全新，同学人很爽快，当面验货一切正常！",
             "createTime": "2026-12-21 16:30:00"
@@ -68,6 +80,11 @@
     }
   }
   ```
+
+### 4. 查询用户作为买家收到的卖家评价汇总与分页（游客可访问）
+- **URL**：`GET /reviews/buyer-received/{buyerId}?page=1&size=10`
+- **鉴权**：不需要登录
+- **用途**：在**TA 的公开主页**展示别人作为卖家对 TA 的评价与买家信用分（`reviewerRole = 2`，响应结构同 `SellerReviewSummaryVO`）。
 
 ---
 

@@ -51,7 +51,7 @@
               <div class="notice-main">
                 <div class="notice-title-row">
                   <span v-if="item.isRead === 0" class="unread-dot" />
-                  <el-tag size="small" :type="item.type === 'ORDER' ? 'success' : 'warning'">
+                  <el-tag size="small" :type="typeTagType(item.type)">
                     {{ typeLabel(item.type) }}
                   </el-tag>
                   <span class="notice-title">{{ item.title }}</span>
@@ -355,7 +355,14 @@ const pagedNoticeList = computed(() => {
 function typeLabel(type) {
   if (type === 'COMMENT') return '留言互动'
   if (type === 'ORDER') return '订单提醒'
+  if (type === 'WANTED') return '求购报价'
   return '系统消息'
+}
+
+function typeTagType(type) {
+  if (type === 'ORDER') return 'success'
+  if (type === 'WANTED') return 'primary'
+  return 'warning'
 }
 
 function formatPrice(value) {
@@ -427,6 +434,8 @@ async function handleItemClick(item) {
     router.push(`/market/item/${item.bizId}`)
   } else if (item.type === 'ORDER' && item.bizId) {
     router.push(`/profile/orders?orderNo=${item.bizId}`)
+  } else if (item.type === 'WANTED' && item.bizId) {
+    router.push(`/wanted/${item.bizId}`)
   }
 }
 

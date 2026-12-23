@@ -20,7 +20,10 @@ public class Review {
     private String orderNo;
     private Long itemId;
     private Long reviewerId;
-    private Long sellerId;
+    private Long targetUserId;
+
+    /** 评价方角色：1=买家评卖家 2=卖家评买家 */
+    private Integer reviewerRole;
 
     /** 评分：1~5 星 */
     private Integer rating;
