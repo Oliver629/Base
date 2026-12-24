@@ -37,7 +37,7 @@
 
           <el-empty
             v-if="!loading && pagedNoticeList.length === 0"
-            :description="tab.name === 'comment' ? '暂无留言通知' : '暂无交易通知'"
+            :description="tab.emptyText"
           />
 
           <div v-loading="loading" class="notice-list">
@@ -296,8 +296,9 @@ import { fileUrl } from '@/api/file'
 import { useNotificationStore } from '@/store/notification'
 
 const NOTICE_TABS = [
-  { name: 'comment', label: '留言通知' },
-  { name: 'order', label: '交易通知' }
+  { name: 'comment', label: '留言通知', emptyText: '暂无留言通知' },
+  { name: 'order', label: '交易通知', emptyText: '暂无交易通知' },
+  { name: 'wanted', label: '报价通知', emptyText: '暂无报价通知' }
 ]
 
 const route = useRoute()
@@ -307,6 +308,7 @@ const notificationStore = useNotificationStore()
 function resolveInitialTab() {
   if (route.query.tab === 'messages') return 'messages'
   if (route.query.tab === 'order') return 'order'
+  if (route.query.tab === 'wanted') return 'wanted'
   return 'comment'
 }
 
@@ -334,7 +336,8 @@ const chatScrollRef = ref(null)
 
 function matchNoticeTab(item, tabName) {
   if (tabName === 'comment') return item.type === 'COMMENT'
-  return item.type !== 'COMMENT'
+  if (tabName === 'wanted') return item.type === 'WANTED'
+  return item.type !== 'COMMENT' && item.type !== 'WANTED'
 }
 
 function tabUnreadCount(tabName) {
@@ -525,7 +528,7 @@ watch(
         loadChat(activePeerId.value)
       }
       loadConversations()
-    } else if (tab === 'order' || tab === 'comment') {
+    } else if (tab === 'order' || tab === 'comment' || tab === 'wanted') {
       activeTab.value = tab
     }
   }

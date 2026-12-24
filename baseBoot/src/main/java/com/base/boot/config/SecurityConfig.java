@@ -93,7 +93,9 @@ public class SecurityConfig {
                                 "/error",
                                 "/uploads/**",
                                 "/pay/alipay/notify",
-                                "/pay/alipay/return"
+                                "/pay/alipay/return",
+                                "/ai/buyer/chat",
+                                "/ai/seller/chat"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/items/my", "/items/admin", "/wanted/my", "/wanted/admin", "/categories/all", "/favorites/my").authenticated()
                         .requestMatchers(HttpMethod.GET, "/categories", "/categories/*", "/items", "/items/*", "/wanted", "/wanted/*", "/wanted/*/offers", "/favorites/item/*", "/comments/item/*", "/reviews/seller/*", "/reviews/buyer/*", "/reviews/buyer-received/*", "/users/*/public").permitAll()

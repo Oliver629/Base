@@ -78,6 +78,16 @@ knife4j:
   basic:
     enable: false
 
+# AI 智能助手配置（兼容 OpenAI 接口协议：DeepSeek / 通义千问 / 智谱等）
+# 密钥建议通过环境变量 AI_API_KEY 注入，或本地调试时直接填在 api-key 冒号后（切勿提交到公开仓库）
+ai:
+  # DeepSeek: https://api.deepseek.com/v1 | 通义千问: https://dashscope.aliyuncs.com/compatible-mode/v1 | 智谱: https://open.bigmodel.cn/api/paas/v4
+  base-url: ${AI_BASE_URL:https://api.deepseek.com/v1}
+  api-key: ${AI_API_KEY:}
+  # DeepSeek: deepseek-chat | 通义千问: qwen-plus | 智谱: glm-4-flash
+  model: ${AI_MODEL:deepseek-chat}
+  timeout-seconds: 45
+
 logging:
   level:
     com.base.boot: debug

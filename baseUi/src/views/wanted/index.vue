@@ -39,7 +39,7 @@
         <el-button @click="resetQuery">重置</el-button>
 
         <el-tooltip content="发布一条求购需求，让校内卖家主动联系你" placement="top">
-          <el-button type="success" class="publish-btn" @click="openCreateDialog">
+          <el-button type="success" class="publish-btn" @click="openCreateDialog()">
             <el-icon><Plus /></el-icon>
             <span style="margin-left: 4px">发布求购</span>
           </el-button>
@@ -170,18 +170,20 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createWanted, pageWanted } from '@/api/wanted'
 import { listEnabledCategories } from '@/api/category'
 import { fileUrl, uploadFile } from '@/api/file'
 import { useUserStore } from '@/store/user'
+import { useAiDraftStore } from '@/store/aiDraft'
 import { formatExpectedPrice } from '@/utils/wanted'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const aiDraftStore = useAiDraftStore()
 
 const loading = ref(false)
 const list = ref([])
@@ -246,19 +248,32 @@ function openDetail(id) {
   router.push(`/wanted/${id}`)
 }
 
-function openCreateDialog() {
+function openCreateDialog(draft = null) {
   if (!userStore.token) {
     ElMessage.info('请先登录后再发布求购')
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
-  form.categoryId = undefined
-  form.title = ''
-  form.description = ''
-  form.referenceImage = ''
-  form.expectedPrice = undefined
-  form.location = ''
+  form.categoryId = draft?.categoryId ?? undefined
+  form.title = draft?.title || ''
+  form.description = draft?.description || ''
+  form.referenceImage = draft?.referenceImage || ''
+  form.expectedPrice = draft?.expectedPrice != null ? Number(draft.expectedPrice) : undefined
+  form.location = draft?.location || ''
   createVisible.value = true
+}
+
+function consumeWantedDraftIfNeeded() {
+  if (route.query.action === 'create' || aiDraftStore.wantedDraft) {
+    const draft = aiDraftStore.wantedDraft
+    if (draft) {
+      aiDraftStore.clearWantedDraft()
+      openCreateDialog(draft)
+      ElMessage.info('已自动填入 AI 生成的求购草稿，确认后点击发布即可')
+    } else if (route.query.action === 'create') {
+      openCreateDialog()
+    }
+  }
 }
 
 async function handleUploadImage(option) {
@@ -299,9 +314,19 @@ async function submitCreate() {
   }
 }
 
+watch(
+  () => route.query.action,
+  action => {
+    if (action === 'create') {
+      consumeWantedDraftIfNeeded()
+    }
+  }
+)
+
 onMounted(async () => {
   categories.value = (await listEnabledCategories()) || []
   await load()
+  consumeWantedDraftIfNeeded()
 })
 </script>
 

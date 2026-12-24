@@ -86,21 +86,37 @@
         <span>发布闲置</span>
       </button>
     </el-tooltip>
+
+    <!-- 右下角 AI 交易助手悬浮入口 -->
+    <el-tooltip content="AI 找货 / 卖家估价发帖助手" placement="left">
+      <button
+        type="button"
+        class="floating-ai-btn"
+        @click="aiDrawerVisible = true"
+      >
+        <el-icon><MagicStick /></el-icon>
+        <span>AI 交易助手</span>
+      </button>
+    </el-tooltip>
+
+    <AiAssistantDrawer v-model="aiDrawerVisible" />
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { useNotificationStore } from '@/store/notification'
 import { fileUrl } from '@/api/file'
+import AiAssistantDrawer from '@/components/ai/AiAssistantDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const notificationStore = useNotificationStore()
 
+const aiDrawerVisible = ref(false)
 let pollTimer = null
 
 const isMarket = computed(() =>
@@ -330,5 +346,31 @@ onBeforeUnmount(() => {
 
 .floating-publish-btn:active {
   transform: translateX(-50%) translateY(0);
+}
+
+.floating-ai-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 99;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.floating-ai-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(5, 150, 105, 0.45);
 }
 </style>

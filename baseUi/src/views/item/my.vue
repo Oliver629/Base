@@ -10,7 +10,7 @@
           <el-option label="已售出" :value="3" />
         </el-select>
         <el-button type="primary" @click="load">查询</el-button>
-        <el-button type="success" @click="openCreate">发布商品</el-button>
+        <el-button type="success" @click="openCreate()">发布商品</el-button>
       </div>
 
       <el-table :data="list" v-loading="loading" border>
@@ -129,7 +129,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -137,9 +137,11 @@ import { pageMyItems, createItem, updateItem, updateItemStatus, deleteItem } fro
 import { listEnabledCategories } from '@/api/category'
 import { fileUrl } from '@/api/file'
 import { useUserStore } from '@/store/user'
+import { useAiDraftStore } from '@/store/aiDraft'
 
 const route = useRoute()
 const userStore = useUserStore()
+const aiDraftStore = useAiDraftStore()
 const loading = ref(false)
 const submitting = ref(false)
 const list = ref([])
@@ -181,10 +183,35 @@ function resetForm() {
   uploadFileList.value = []
 }
 
-function openCreate() {
+function openCreate(draft = null) {
   editingId.value = null
   resetForm()
+  if (draft) {
+    Object.assign(form, {
+      categoryId: draft.categoryId ?? null,
+      title: draft.title || '',
+      description: draft.description || '',
+      price: draft.price != null ? Number(draft.price) : null,
+      originalPrice: draft.originalPrice != null ? Number(draft.originalPrice) : null,
+      conditionLevel: draft.conditionLevel || '',
+      location: draft.location || '',
+      stock: draft.stock || 1
+    })
+    ElMessage.info('已自动填入 AI 生成的商品草稿，请补充上传商品图片后发布')
+  }
   dialogVisible.value = true
+}
+
+function consumeItemDraftIfNeeded() {
+  if (route.query.action === 'create' || aiDraftStore.itemDraft) {
+    const draft = aiDraftStore.itemDraft
+    if (draft) {
+      aiDraftStore.clearItemDraft()
+      openCreate(draft)
+    } else if (route.query.action === 'create') {
+      openCreate()
+    }
+  }
 }
 
 function openEdit(row) {
@@ -258,12 +285,19 @@ async function remove(row) {
   await load()
 }
 
+watch(
+  () => route.query.action,
+  action => {
+    if (action === 'create') {
+      consumeItemDraftIfNeeded()
+    }
+  }
+)
+
 onMounted(async () => {
   categories.value = await listEnabledCategories()
   await load()
-  if (route.query.action === 'create') {
-    openCreate()
-  }
+  consumeItemDraftIfNeeded()
 })
 </script>
 
